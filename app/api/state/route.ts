@@ -1,0 +1,34 @@
+import {refreshCurrentCycle} from '@/lib/sources/refresh';
+import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
+import { sourceArchive } from '@/lib/sources/archive';
+import { importSources } from '@/lib/sources/import';
+import { encodeState } from '@/lib/codec';
+import { authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
+import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
+export const dynamic='force-dynamic';
+export async function GET(){try{const user=await authenticated(),data=await readState();if(!data)return json({setupRequired:true,user:{name:user.displayName,email:user.email}});const known=data.state.members.some(m=>m.active&&(m.userId===user.userId||(!m.userId&&m.accessVerified!==false&&m.email===user.email.toLowerCase())));if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});const ctx=await context();return json(responseState(ctx.state,ctx.version,ctx.actor));}catch(e){return fail(e);}}
+export async function POST(req:Request){try{
+ const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
+ if(input.action==='initialize'){
+  check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||'Présidence TheBest237',email:user.email.toLowerCase(),userId:user.userId,role:'president',shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
+  const archive=await sourceArchive();
+  if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
+  else s.members[0].memberCode='TB237-00001';
+  const result=await db().prepare('INSERT OR IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)').bind('thebest237',user.userId,await encodeState(s),0,new Date().toISOString()).run();check(result.meta.changes===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(responseState(s,0,s.members[0]));
+ }
+ const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
+ if(ctx.state.processed.includes(input.requestId))return json(responseState(ctx.state,ctx.version,ctx.actor));
+ check(input.version===ctx.version,'Les données ont changé. Rechargez avant de réessayer.','Data changed. Refresh before retrying.',409);
+ let s;if(input.action==='importSources'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;if(!linked.userId)linked.userId=user.userId;
+ s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
+ if(input.action==='closeCycle'){
+  const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;
+  // D1 batch is atomic. A guarded archive insert precedes the guarded state write.
+  const archiveKey='cycles/'+cycle.id+'/'+uid()+'.json';await bucket().put(archiveKey,JSON.stringify(s),{httpMetadata:{contentType:'application/json'}});s=compactState(s);const encoded=await encodeState(s);check(encoded.length<1800000,'Archive volumineuse.','Archive too large.',413);
+  const res=await db().batch([
+   db().prepare('INSERT INTO archives (id,cycle,content,created_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM communities WHERE id = ? AND version = ?)').bind(cycle.id,cycle.name,JSON.stringify({blob:archiveKey}),new Date().toISOString(),'thebest237',ctx.version),
+   db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',ctx.version)
+  ]);check(res[1].meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
+ }else await saveState(s,ctx.version);
+ return json(responseState(s,ctx.version+1,linked));
+ }catch(e){return fail(e);}}

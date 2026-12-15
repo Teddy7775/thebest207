@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1789800053392,
+      "tag": "0000_pale_terrax",
+      "breakpoints": true
+    }
+  ]
+}

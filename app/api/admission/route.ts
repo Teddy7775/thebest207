@@ -1,0 +1,7 @@
+import { authenticated,readState,json,fail,body } from '@/lib/server';
+import { check } from '@/lib/domain';
+import { submitAdmission,decideAdmission } from '@/lib/admissions';
+import { mutatePaymentState } from '@/lib/payments/service';
+export const dynamic='force-dynamic';
+export async function GET(){try{const u=await authenticated(),data=await readState();check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);const actor=data.state.members.find(m=>m.active&&(m.userId===u.userId||(!m.userId&&m.accessVerified!==false&&m.email===u.email.toLowerCase()))),office=actor&&['president','secretary'].includes(actor.role);return json({user:{email:u.email,name:u.fullName||''},office:!!office,requests:(data.state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>({...r,userId:undefined})),memberCode:actor?.memberCode});}catch(e){return fail(e);}}
+export async function POST(req:Request){try{const u=await authenticated(),p=await body(req);const state=await mutatePaymentState(s=>{if(p.action==='submit')return submitAdmission(s,u,p);const actor=s.members.find(m=>m.active&&(m.userId===u.userId||(!m.userId&&m.accessVerified!==false&&m.email===u.email.toLowerCase())));check(actor,'Accès bureau requis.','Committee access required.',403);return decideAdmission(s,actor,p);});return json({ok:true,request:state.admissions?.filter(r=>r.userId===u.userId).at(-1)?.memberCode});}catch(e){return fail(e);}}
