@@ -1,4 +1,5 @@
 import {CHARTER,withheldFee} from './charter.ts';
+import {swapImpact} from './coordination.ts';
 import {byTurn,orderLocked,turns,type Turn} from './beneficiary-order.ts';
 import {ageAttendance,type AgeCalls} from './age-attendance.ts';
 import {goldHolding,recordGoldBasis,settleGoldPeriod} from './gold-operations.ts';
@@ -129,6 +130,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'reactivateMember':{permitted(actor,['president','secretary']);const m=s.members.find(m=>m.id===p.id);check(m&&!m.active,'Membre déjà actif ou inconnu.','Member already active or unknown.');text(p.reason,500);m.active=true;break;}
  case 'updateMember':{
   permitted(actor,['president']);const m=member(s,p.id);check(m.id!==actor.id||p.role===actor.role,'Vous ne pouvez pas retirer votre propre rôle.','You cannot remove your own role.');
+  if(m.role!==p.role){check(p.confirm===true,'Confirmez le changement de rôle.','Confirm the role change.');text(p.reason,500);}
   check(roles.includes(p.role),'Rôle invalide.','Invalid role.');m.role=p.role;m.docs=!!p.docs;m.consent=!!p.consent;
   if(p.shares!==undefined&&Number(p.shares)!==m.shares){check(!cycle?.drawn,'Noms figés après tirage.','Shares locked after draw.');const v=Number(p.shares);check(v>=0.5&&v<=20&&Number.isInteger(v*2),'Nombre de noms invalide.','Invalid number of shares.');m.shares=v;}
   if(p.groups&&JSON.stringify(p.groups)!==JSON.stringify(m.groups)){check(!cycle?.drawn,'Groupes figés après tirage.','Groups locked after draw.');check(p.groups.length===Math.ceil(m.shares)&&p.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes invalides.','Invalid groups.');m.groups=p.groups;}if(cycle&&!cycle.drawn&&cycle.participants){const part=cycle.participants.find(p=>p.memberId===m.id);const old=original.members.find(v=>v.id===m.id)!;if(part&&(old.shares!==m.shares||JSON.stringify(old.groups)!==JSON.stringify(m.groups))){check(editableCycle(s,cycle),'Engagements verrouillés.','Commitments locked.');check(m.groups.length===Math.ceil(m.shares)&&Number.isSafeInteger(cycle.amount*m.shares),'Engagement ou groupes invalides.','Invalid contribution or groups.');part.shares=m.shares;part.groups=[...m.groups];cycle.rulesAccepted=false;s.settings.distributionAccepted=false;}}break;
@@ -183,11 +185,22 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   cycle.participants=members.map(m=>({memberId:m.id,shares:m.shares,groups:[...m.groups]}));cycle.drawn=true;cycle.drawAt=now;cycle.drawProof=JSON.stringify(tickets.map(t=>({ticket:t.ticket,memberId:t.memberId,group:t.group,weight:t.weight})));cycle.status='active';
   sessions.forEach(x=>x.beneficiaries.forEach(b=>s.notices.push({id:uid(),to:[b.memberId],subject:'Votre tour de tontine / Your tontine turn',body:`Votre tour est prévu le ${x.date}. Merci de vérifier vos pièces auprès du bureau. / Your turn is scheduled for ${x.date}. Please check your documents with the committee.`,channel:'inapp',status:'queued',at:now,scheduledFor:dateAdd(x.date,-14),readBy:[]})));break;
  }
+ case 'confirmRank':{
+  permitted(actor,['president']);
+  check(cycle?.takeover&&cycle.id===p.cycleId&&orderLocked(cycle)&&p.confirm===true,'Confirmez le rang du cycle importé.','Confirm the imported cycle rank.');
+  const line=cycle.callOrder?.find(v=>v.rank===p.rank);
+  check(line?.review&&line.memberId===p.memberId&&line.date===p.date,'Rang déjà vérifié ou différent.','Rank already verified or changed.',409);
+  check(text(p.reference,500).length>=8,'Indiquez la référence du procès-verbal.','Provide the minutes reference.');
+  line.review=false;break;
+ }
  case 'swap':{
   permitted(actor,['president','secretary']);check(cycle&&cycle.drawn&&day<monthAdd(cycle.start,2),'Les permutations sont limitées aux deux premiers mois du cycle.','Swaps are limited to the first two calendar months of the cycle.');
   check(!orderLocked(cycle),'Ordre verrouillé après la troisième séance ordinaire.','Order locked after the third ordinary meeting.',409);
   let a=cycle.sessions.find(x=>x.id===p.a),b=cycle.sessions.find(x=>x.id===p.b);check(a&&b&&a!==b&&a.type==='ordinary'&&b.type==='ordinary'&&a.status==='planned'&&b.status==='planned','Séances non permutables.','These meetings cannot be swapped.');
-  check(!s.entries.some(e=>(e.sessionId===a!.id||e.sessionId===b!.id)&&e.kind==='payout'),'Versement déjà engagé.','Payout already recorded.');check(!s.proposals.some(q=>q.kind==='payout'&&q.status==='pending'&&[a!.id,b!.id].includes(q.sessionId||'')),'Une attribution est en attente d’approbation.','A payout is awaiting approval.');text(p.reason,500);const before=[structuredClone(a),structuredClone(b)];[a.beneficiaries,b.beneficiaries]=[b.beneficiaries,a.beneficiaries];s.audit.push({id:uid(),at:now,actor:actor.id,action:'swapBeneficiaries',detail:JSON.stringify({reason:p.reason,before:before.map(x=>({date:x.date,beneficiaries:x.beneficiaries})),after:[a,b].map(x=>({date:x.date,beneficiaries:x.beneficiaries}))})});
+  check(!s.entries.some(e=>(e.sessionId===a!.id||e.sessionId===b!.id)&&e.kind==='payout'),'Versement déjà engagé.','Payout already recorded.');check(!s.proposals.some(q=>q.kind==='payout'&&q.status==='pending'&&[a!.id,b!.id].includes(q.sessionId||'')),'Une attribution est en attente d’approbation.','A payout is awaiting approval.');check(!cycle.callOrder&&!cycle.takeover,'Ordre importé ou figé.','Imported or frozen order.');
+  const impact=swapImpact(cycle,a.id,b.id);
+  check(!impact?.shortfall,'Fonds prévisionnels insuffisants au '+impact?.date+'.','Insufficient projected funds on '+impact?.date+'.');
+  text(p.reason,500);const before=[structuredClone(a),structuredClone(b)];[a.beneficiaries,b.beneficiaries]=[b.beneficiaries,a.beneficiaries];s.audit.push({id:uid(),at:now,actor:actor.id,action:'swapBeneficiaries',detail:JSON.stringify({reason:p.reason,before:before.map(x=>({date:x.date,beneficiaries:x.beneficiaries})),after:[a,b].map(x=>({date:x.date,beneficiaries:x.beneficiaries}))})});
   s.notices.filter(n=>n.status==='queued'&&n.subject.includes('Your tontine turn')).forEach(n=>{const from=before.findIndex(t=>n.body.includes(t.date)&&t.beneficiaries.some(b=>n.to.includes(b.memberId)));const x=from===0?b:from===1?a:null;if(x){n.scheduledFor=dateAdd(x.date,-14);n.body=`Votre tour / Your turn: ${x.date}.`;}});break;
  }
  case 'resizeCycle':{

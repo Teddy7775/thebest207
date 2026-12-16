@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 13.
+Code source de l’application communautaire, exporté à partir de la version 14.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,14 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 14
+
+Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, les habilitations et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
+
+- Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
+- Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
+- Les pages ouvertes et visibles vérifient la version commune toutes les 20 secondes, au retour au premier plan et au rétablissement de la connexion. Les onglets envoient un signal sans données personnelles. Une saisie en attente peut différer la mise à jour : copier le brouillon avant de recharger. Un changement de rôle ou de compte réinitialise la vue. La démonstration reste isolée.
 
 ## Version 13
 

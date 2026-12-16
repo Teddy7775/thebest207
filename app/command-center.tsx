@@ -6,9 +6,10 @@ import {orderLocked,turns} from '@/lib/beneficiary-order';
 import {goldHolding} from '@/lib/gold-operations';
 import {followUp} from '@/lib/follow-up';
 import {CHARTER as R} from '@/lib/charter';
+import CommandActions from './command-actions';
 import CycleTakeover from './cycle-takeover';
-type Props={s:State;actor:Member;lang:'fr'|'en';day:string;demo:boolean;busy:boolean;version:number;emailReady:boolean;go:(page:string)=>void;label:(key:string)=>string;fmt:(value:number)=>string;reload:()=>void;startTrial:()=>void;meet:(id:string)=>void;profile:(id:string)=>void;plan:(edit?:Cycle)=>void;act:(action:string,p:any)=>Promise<boolean>;confirm:(title:string,action:string,p:any,detail:string)=>void};
-export default function CommandCenter({s,actor,lang,day,demo,busy,version,emailReady,go,label,fmt,reload,startTrial,meet,profile,plan,act,confirm}:Props){
+type Props={permissions:(id:string)=>void;dossierId:string;section:string;selectSection:(v:string)=>void;s:State;actor:Member;lang:'fr'|'en';day:string;demo:boolean;busy:boolean;version:number;emailReady:boolean;go:(page:string)=>void;label:(key:string)=>string;fmt:(value:number)=>string;reload:()=>void;startTrial:()=>void;meet:(id:string)=>void;profile:(id:string)=>void;plan:(edit?:Cycle)=>void;act:(action:string,p:any)=>Promise<boolean>;confirm:(title:string,action:string,p:any,detail:string)=>void};
+export default function CommandCenter({permissions,dossierId,section,selectSection,s,actor,lang,day,demo,busy,version,emailReady,go,label,fmt,reload,startTrial,meet,profile,plan,act,confirm}:Props){
  const t=(f:string,e:string)=>lang==='fr'?f:e;
  const date=(d:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
  const c=activeCycle(s),roster=c?cycleParticipants(s,c):[],total=roster.reduce((n,m)=>n+m.shares,0),role=actor.role;
@@ -36,7 +37,7 @@ export default function CommandCenter({s,actor,lang,day,demo,busy,version,emailR
  const add=(name:string,n:number,link:()=>void,urgent=false)=>{if(n>0)queue.push({name,value:String(n),link,urgent});};
  if(c?.takeover&&s.sourceVersion&&!c.takeover.validated&&finance&&!demo)add(t('Reprise du classeur à valider','Workbook awaiting validation'),1,()=>document.getElementById('cc-takeover')?.scrollIntoView({behavior:'smooth'}),true);
  add(t('Séances passées non clôturées','Past meetings still open'),past.length,()=>meet(past[0].id),true);
- add(t('Rangs à rapprocher du tirage','Ranks to reconcile'),review.length,()=>go('calendar'),true);
+ add(t('Rangs à rapprocher du tirage','Ranks to reconcile'),review.length,()=>go('command:order'),true);
  if(read){
   add(t('Paiements à rapprocher','Payments to reconcile'),checks?.payments||0,()=>go('payments'),true);
   add(t('Échéances documentées en retard','Documented overdue items'),counts.late.length,()=>go('followup'),true);
@@ -85,6 +86,7 @@ export default function CommandCenter({s,actor,lang,day,demo,busy,version,emailR
  [Landmark,t('GOLD attendu','Expected GOLD'),fmt(roster.length*s.settings.goldPerAge),t('Par AGE, hors intérêts','Per AGE, before interest'),read?'gold':'calendar'],
  [CalendarDays,t('Grand remboursement','Repayment day'),nextAge?date(nextAge.date):'—',nextAge?t('Prochaine AGE','Next AGE'):t('Aucune AGE à venir','No upcoming AGE'),'calendar']
  ] as const).map(([Icon,k,v,detail,dest])=><button key={k} onClick={()=>go(dest)}><span><Icon size={17}/>{k}</span><strong>{v}</strong><small>{detail}</small></button>)}</div>}
+ <CommandActions key={c?.id||'new'} {...{s,actor,lang,day,section,selectSection,busy,act,fmt,go,permissions,dossierId}}/>
  <div className="cc-grid"><div className="cc-stack">
  <section id="cc-cycle" className="panel cc-block">
  <div className="cc-row"><h2>{t('Pilotage du cycle','Cycle management')}</h2><button className="text-button" onClick={()=>go('calendar')}>{t('Calendrier','Calendar')}<ChevronRight size={15}/></button></div>
@@ -118,16 +120,16 @@ export default function CommandCenter({s,actor,lang,day,demo,busy,version,emailR
  </section>
  <section className="panel cc-block"><div className="cc-row"><h2>{t('Règles de référence','Financial rules')}</h2><LockKeyhole size={16}/></div>
  <dl>{ruleList.map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
- {read&&<button className="text-button" onClick={()=>go('credit')}>{s.creditPolicy?.adoptedAt?t('Politique de crédit validée','Approved credit policy'):t('Politique de crédit à valider','Review credit policy')}<ChevronRight size={15}/></button>}
+ {read&&<button className="text-button" onClick={()=>go(president?'command:credit':'credit')}>{s.creditPolicy?.adoptedAt?t('Politique de crédit validée','Approved credit policy'):t('Politique de crédit à valider','Review credit policy')}<ChevronRight size={15}/></button>}
  </section>
- {checks&&<section className="panel cc-block"><h2>{t('Contrôles de clôture','Closing checks')}</h2>
+ {checks&&<section id="cc-closing" className="panel cc-block"><h2>{t('Contrôles de clôture','Closing checks')}</h2>
  <p>{t('Séances ouvertes, prêts en cours, décaissements et paiements à régulariser.','Open meetings, outstanding loans, disbursements and unsettled payments.')}</p>
  {issues.map(([id,n])=><button className="cc-task" key={id} onClick={()=>go(id==='tontine'?'cash':id)}>{n?<AlertCircle size={16}/>:<CheckCircle2 size={16}/>} {id==='tontine'?t('Solde tontine','Tontine balance'):label(id)}<b>{id==='tontine'?fmt(n):n}</b></button>)}
  {president&&<button className="button secondary full" disabled={!closedReady||busy} onClick={()=>confirm(t('Clôturer et archiver','Close and archive'),'closeCycle',{},t('Cette action est définitive. Les rapports seront archivés et le prochain cycle restera en préparation.','This is final. Reports will be archived. The next cycle will stay in planning.'))}><FolderArchive size={16}/>{t('Clôturer et archiver','Close and archive')}</button>}</section>}
  <section className="panel cc-block"><h2>{t('Registre commun','Shared register')}</h2><p>{demo?t('Simulation','Simulation'):t('Révision enregistrée','Saved revision')+' '+version} · {s.archiveIndex.length} {t('cycles archivés','archived cycles')}</p>
  {manage&&<p>{emailReady?t('Envoi d’e-mails configuré','Email configured'):t('Messagerie interne · e-mail à configurer','In-app messages · email setup needed')}</p>}
  {read&&s.audit.length>0&&<details className="cc-details"><summary>{t('Dernières modifications','Recent changes')}</summary>
- {s.audit.slice(-5).reverse().map(a=><div className="cc-audit" key={a.id}><b>{({saveCyclePlan:t('Préparation','Planning'),editDraftCycle:t('Correction du cycle','Cycle correction'),openCyclePlan:t('Ouverture','Opening'),draw:t('Tirage','Draw'),closeCycle:t('Clôture','Closing'),acceptRules:t('Règles approuvées','Rules approved'),receipt:t('Encaissement','Receipt'),message:t('Message','Message'),meetingBatch:t('Feuille de séance','Meeting sheet'),closeSession:t('Clôture de séance','Meeting closed')} as Record<string,string>)[a.action]||label(a.action)}</b><small>{s.members.find(m=>m.id===a.actor)?.name||t('Compte personnel','Personal account')} · {new Date(a.at).toLocaleString(lang==='fr'?'fr-FR':'en-US',{timeZone:s.settings.timezone})}</small></div>)}</details>}
+ {s.audit.slice(-5).reverse().map(a=><div className="cc-audit" key={a.id}><b>{({confirmRank:t('Rang confirmé','Rank confirmed'),swap:t('Permutation','Swap'),resizeCycle:t('Durée modifiée','Duration changed'),setCreditPolicy:t('Politique de crédit','Credit policy'),saveCyclePlan:t('Préparation','Planning'),editDraftCycle:t('Correction du cycle','Cycle correction'),openCyclePlan:t('Ouverture','Opening'),draw:t('Tirage','Draw'),closeCycle:t('Clôture','Closing'),acceptRules:t('Règles approuvées','Rules approved'),receipt:t('Encaissement','Receipt'),message:t('Message','Message'),meetingBatch:t('Feuille de séance','Meeting sheet'),closeSession:t('Clôture de séance','Meeting closed')} as Record<string,string>)[a.action]||label(a.action)}</b><small>{s.members.find(m=>m.id===a.actor)?.name||t('Compte personnel','Personal account')} · {new Date(a.at).toLocaleString(lang==='fr'?'fr-FR':'en-US',{timeZone:s.settings.timezone})}</small></div>)}</details>}
  </section>
  </div></div>
  </div>;
