@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 11.
+Code source de l’application communautaire, exporté à partir de la version 12.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,13 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 12
+
+- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
+- L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
+- La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la clôture de la troisième tontine ordinaire, au plus tard à la limite des deux premiers mois. Les AGE ne comptent pas.
+- Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
 
 ## Démarrage local
 

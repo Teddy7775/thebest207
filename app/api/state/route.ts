@@ -1,3 +1,4 @@
+import {signedMember} from '@/lib/admissions';
 import {refreshCurrentCycle} from '@/lib/sources/refresh';
 import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
 import { sourceArchive } from '@/lib/sources/archive';
@@ -6,7 +7,7 @@ import { encodeState } from '@/lib/codec';
 import { authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
-export async function GET(){try{const user=await authenticated(),data=await readState();if(!data)return json({setupRequired:true,user:{name:user.displayName,email:user.email}});const known=data.state.members.some(m=>m.active&&(m.userId===user.userId||(!m.userId&&m.accessVerified!==false&&m.email===user.email.toLowerCase())));if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});const ctx=await context();return json(responseState(ctx.state,ctx.version,ctx.actor));}catch(e){return fail(e);}}
+export async function GET(){try{const user=await authenticated(),data=await readState();if(!data)return json({setupRequired:true,user:{name:user.displayName,email:user.email}});const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json(responseState(data.state,data.version,known));}catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
  if(input.action==='initialize'){
@@ -19,7 +20,7 @@ export async function POST(req:Request){try{
  const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
  if(ctx.state.processed.includes(input.requestId))return json(responseState(ctx.state,ctx.version,ctx.actor));
  check(input.version===ctx.version,'Les données ont changé. Rechargez avant de réessayer.','Data changed. Refresh before retrying.',409);
- let s;if(input.action==='importSources'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;if(!linked.userId)linked.userId=user.userId;
+ let s;if(input.action==='importSources'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;
  s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
  if(input.action==='closeCycle'){
   const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;

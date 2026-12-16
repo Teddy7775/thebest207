@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./member-space.css";
 
 export const metadata: Metadata = {
   title: "TheBest237 — Espace communautaire",
