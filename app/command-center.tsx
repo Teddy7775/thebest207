@@ -29,7 +29,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const modules=[
   ['dashboard',LayoutDashboard,true],['members',Users,manage||read],['admissions',UserPlus,president||secretary],
   ['calendar',CalendarDays,true],['sessions',ClipboardCheck,true],['followup',Clock,read],['payments',ReceiptText,read],
-  ['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['social',HeartHandshake,read],
+  ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['social',HeartHandshake,read],
   ['messages',MessagesSquare,true],['archives',FolderArchive,read],['sources',BookOpen,read&&!!s.sourceVersion],
   ['admin',ShieldCheck,true],['settings',Settings,manage||read],['portal',LockKeyhole,true],['profile',FileText,true]
  ] as const;
@@ -44,7 +44,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
   add(t('Demandes de prêt à examiner','Loan requests for review'),(s.loanIntentions||[]).filter(v=>['submitted','information'].includes(v.status)).length,()=>go('credit'));
   add(t('Prêts et reconductions à valider','Loans and renewals for approval'),s.loans.filter(v=>v.status==='pending'||v.renewal?.status==='pending').length,()=>go('loans'));
   add(t('Décaissements à examiner','Pending disbursements'),checks?.proposals||0,()=>go('cash'));
-  add(t('Avoirs GOLD à vérifier','GOLD holdings to verify'),counts.gold,()=>go('gold'));
+  add(t('Avoirs GOLD à vérifier','GOLD holdings to verify'),counts.gold,()=>go('market'));
   add(t('Soldes importés à vérifier','Imported balances to verify'),counts.unknown.length,()=>go('followup'));
  }
  if(president||secretary)add(t('Inscriptions en attente','Registration requests'),(s.admissions||[]).filter(r=>r.status==='pending').length,()=>go('admissions'));

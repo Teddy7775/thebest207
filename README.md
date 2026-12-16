@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 15.
+Code source de l’application communautaire, exporté à partir de la version 16.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,15 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 16 · Épargne & placements
+
+Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve son solde et ses emprunts dans son portail. Les références du classeur éventuel restent distinctes des fonds disponibles.
+
+- Les prêts mobilisent la trésorerie GOLD puis l’épargne disponible, en respectant la réserve et les retraits en attente. L’épargne volontaire ne constitue pas une garantie personnelle.
+- Un principal de 1 000 $ donne 950 $ nets et 1 000 $ à rembourser à la prochaine AGE. Une reconduction exige un nouveau paiement vérifié pour la période suivante.
+- La clôture répartit les intérêts effectivement perçus : 4/5 crédités en GOLD au prorata du GOLD et de l’épargne de la veille, 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
+- Les nouveaux prêts exigent une prochaine AGE programmée. Les retraits d’épargne exigent deux cycles, un préavis de 14 jours et une double validation le jour du grand remboursement.
 
 ## Version 15 · Accès et confidentialité
 

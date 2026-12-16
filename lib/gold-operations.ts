@@ -1,20 +1,47 @@
 import {goldPool} from './charter.ts';
 import {activeCycle,allocate,balance,businessDay,dateAdd,check,cycleParticipants,text,uid,type State,type Member,type Entry} from './domain.ts';
 export type GoldBasis={id:string;memberId:string;amount:number;asOf:string;at:string;by:string;reference:string;entryIds:string[]};
-export type GoldSettlement={id:string;cycleId:string;sessionId:string;date:string;at:string;by:string;reference:string;receiptIds:string[];interest:number;pool:number;fee:number;capital:number;deployed:number;weights:{id:string;amount:number}[];allocations:{id:string;amount:number}[]};
+export type GoldSettlement={id:string;cycleId:string;sessionId:string;date:string;at:string;by:string;reference:string;receiptIds:string[];interest:number;pool:number;fee:number;capital:number;deployed:number;weights:{id:string;amount:number;gold?:number;savings?:number}[];allocations:{id:string;amount:number}[]};
 const ownedKinds=new Set(['gold','gold_withdrawal','dividend']);
 export function goldHolding(s:State,id:string,date:string):number|null{
  const b=(s.goldBases||[]).filter(b=>b.memberId===id&&b.asOf<=date).sort((a,b)=>b.asOf.localeCompare(a.asOf)||b.at.localeCompare(a.at))[0];
  if(!b&&s.members.find(m=>m.id===id)?.sourceKey)return null;
  const seen=new Set(b?.entryIds||[]);return (b?.amount||0)+s.entries.filter(e=>e.memberId===id&&e.date<=date&&!seen.has(e.id)&&ownedKinds.has(e.kind)).reduce((a,e)=>a+e.amount,0);
 }
+export function savingsHolding(s:State,id:string,day:string){
+ return s.entries.reduce((a,e)=>e.memberId===id&&e.date<=day&&e.account==='savings'&&['savings','savings_withdrawal'].includes(e.kind)?a+e.amount:a,0);
+}
+export function marketHolding(s:State,id:string,day:string){
+ const gold=goldHolding(s,id,day),savings=savingsHolding(s,id,day);
+ return {id,gold,savings,amount:gold===null||gold<0||savings<0?null:gold+savings};
+}
+export function marketLiquidity(s:State){
+ const reserved=s.proposals.filter(p=>p.kind==='savings_withdrawal'&&p.status==='pending').reduce((n,p)=>n+p.amount,0);
+ const reserve=s.creditPolicy?.cashReserve||0;
+ const gold=balance(s,'gold'),savings=balance(s,'savings');
+ const availableGold=Math.max(0,gold-reserve),availableSavings=Math.max(0,savings-reserved);
+ return {gold,savings,reserve,reserved,availableGold,availableSavings,available:Math.max(0,gold+savings-reserve-reserved)};
+}
+export function savingsReturned(l:{savingsFinanced?:number;principal:number},paidPrincipal:number){
+ return Number(BigInt(l.savingsFinanced||0)*BigInt(paidPrincipal)/BigInt(l.principal));
+}
 export function goldPeriodPreview(s:State,sessionId:string){
  const c=activeCycle(s),x=c?.sessions.find(x=>x.id===sessionId&&x.type==='age');check(c&&x,'AGE requise.','AGE required.');
  const used=new Set((s.goldSettlements||[]).flatMap(v=>v.receiptIds));const legacy=new Set(s.loans.filter(l=>l.distributed).map(l=>l.id));
- const receipts=s.entries.filter(e=>e.kind==='loan_interest'&&e.account==='interest_pending'&&e.amount>0&&e.date<=x.date&&!used.has(e.id)&&!legacy.has(e.loanId||''));
+ const dates=s.cycles.flatMap(c=>c.sessions).filter(v=>v.type==='age').map(v=>v.date).sort();
+ const loans=new Map(s.loans.map(l=>[l.id,l]));
+ const eligible=(e:Entry)=>{
+  const loan=loans.get(e.loanId||'');
+  // Withholding belongs to the new term even if a renewal was paid at the preceding AGE.
+  if(loan?.interestMode==='withheld')return loan.due===x.date;
+  return dates.find(d=>d>=e.date&&!s.goldSettlements?.some(v=>v.date===d))===x.date;
+ };
+ const receipts=s.entries.filter(e=>e.kind==='loan_interest'&&e.account==='interest_pending'&&e.amount>0&&e.date<=x.date&&eligible(e)&&!used.has(e.id)&&!legacy.has(e.loanId||''));
  const interest=receipts.reduce((n,e)=>n+e.amount,0),pool=goldPool(interest),fee=interest-pool;
- const holdings=s.members.map(m=>({id:m.id,amount:goldHolding(s,m.id,dateAdd(x.date,-1))}));const missing=interest?holdings.filter(w=>w.amount===null||w.amount<0).map(w=>w.id):[];
- const weights=holdings.filter(w=>w.amount!==null&&w.amount>0).map(w=>({id:w.id,amount:w.amount!})),capital=weights.reduce((a,w)=>a+w.amount,0);
+ const holdings=s.members.map(m=>marketHolding(s,m.id,dateAdd(x.date,-1)));
+ const unresolved=new Set((s.payments||[]).filter(v=>['gold','savings'].includes(v.kind)&&v.credited&&(!v.settled||v.disputed)&&(v.refunded||0)<v.amount&&(v.sessionDate||v.createdAt.slice(0,10))<x.date).map(v=>v.memberId));
+ const missing=interest?holdings.filter(w=>w.amount===null||unresolved.has(w.id)).map(w=>w.id):[];
+ const weights=holdings.filter(w=>w.amount!==null&&w.amount>0).map(w=>({id:w.id,amount:w.amount!,gold:w.gold!,savings:w.savings})),capital=weights.reduce((a,w)=>a+w.amount,0);
  const deployed=s.loans.filter(l=>l.due===x.date&&l.approvedAt).reduce((n,l)=>n+l.principal,0);
  return {cycleId:c.id,sessionId:x.id,date:x.date,receipts,interest,pool,fee,weights,capital,deployed,missing,allocations:!missing.length&&pool&&capital?allocate(pool,weights):[]};
 }
@@ -23,8 +50,10 @@ export function settleGoldPeriod(s:State,actor:Member,sessionId:string,reference
  const p=goldPeriodPreview(s,sessionId),c=activeCycle(s)!,x=c.sessions.find(x=>x.id===sessionId)!;
  check(x.status==='planned'&&x.date<=businessDay(now,s.settings.timezone),'AGE ouverte et échue requise.','An open AGE whose date has been reached is required.');
  check(!(s.goldSettlements||[]).some(v=>v.date>=x.date),'Période déjà répartie.','Period already distributed.');
- check(!p.missing.length,'Validez les avoirs GOLD de chaque membre importé avant la répartition.','Verify every imported member’s GOLD holdings before distribution.');
+ check(!p.missing.length,'Vérifiez les soldes GOLD, l’épargne et les paiements en attente avant la répartition.','Verify GOLD, savings and unsettled payments before distribution.');
  check(!p.interest||p.capital>0,'Avoirs GOLD insuffisants.','No GOLD holdings.');check(balance(s,'interest_pending')>=p.interest,'Les intérêts encaissés ne sont pas disponibles.','Collected interest is not available.');
+ const unallocated=s.entries.some(e=>e.kind==='loan_interest'&&e.account==='interest_pending'&&e.amount>0&&e.date<x.date&&!s.goldSettlements?.some(v=>v.receiptIds.includes(e.id))&&!p.receipts.includes(e)&&s.loans.some(l=>l.id===e.loanId&&l.due<x.date&&!l.distributed));
+ check(!unallocated,'Répartissez d’abord les intérêts de la période précédente.','Allocate prior period interest first.');
  const v:GoldSettlement={id:uid(),cycleId:p.cycleId,sessionId,date:p.date,at:now,by:actor.id,reference:text(reference,500),receiptIds:p.receipts.map(e=>e.id),interest:p.interest,pool:p.pool,fee:p.fee,capital:p.capital,deployed:p.deployed,weights:p.weights,allocations:p.allocations};
  function add(kind:string,account:string,amount:number,memberId?:string){if(amount)s.entries.push({id:uid(),date:x.date,at:now,cycleId:c.id,sessionId:x.id,memberId,kind,account,amount,actor:actor.id,relatedId:v.id,memo:'Grand remboursement / GOLD · '+x.date});}
  add('interest_distribution','interest_pending',-p.interest);for(const a of p.allocations)add('dividend','gold',a.amount,a.id);add('management_interest','association',p.fee);(s.goldSettlements??=[]).push(v);return v;
@@ -36,3 +65,19 @@ export function recordGoldBasis(s:State,actor:Member,p:any,now:string){
  check(!(s.goldSettlements||[]).some(v=>v.date>=p.asOf),'Une répartition clôturée couvre déjà cette date.','A closed distribution already covers that date.');check(p.confirm===true,'Confirmez le solde rapproché.','Confirm the reconciled balance.');
  (s.goldBases??=[]).push({id:uid(),memberId:p.memberId,amount:p.amount,asOf:p.asOf,at:now,by:actor.id,reference:text(p.reference,500),entryIds:s.entries.filter(e=>e.memberId===p.memberId&&e.date<=p.asOf&&ownedKinds.has(e.kind)).map(e=>e.id)});
 }
+
+export function marketStatement(s:State,id:string,day=businessDay(undefined,s.settings.timezone)){
+ const own=marketHolding(s,id,day),loans=s.loans.filter(l=>l.memberId===id).map(l=>({
+  id:l.id,principal:l.principal,paid:l.paid,net:l.netDisbursed??(l.previousLoanId?0:l.principal),
+  withheld:l.withheldInterest||0,renewed:!!l.previousLoanId,due:l.due,status:l.status,
+  remaining:l.status==='active'?l.principal+l.interest-l.paid:0,late:l.status==='active'&&l.due<day
+ })).reverse();
+ const entries=s.entries.filter(e=>e.memberId===id&&e.date<=day&&(ownedKinds.has(e.kind)||['savings','savings_withdrawal','loan_interest','loan_principal','loan_disbursement'].includes(e.kind)));
+ const ages=activeCycle(s)?.sessions.filter(x=>x.type==='age'&&x.status==='planned'&&!s.goldSettlements?.some(v=>v.sessionId===x.id)).sort((a,b)=>a.date.localeCompare(b.date))||[];
+ const preview=ages.map(x=>goldPeriodPreview(s,x.id)).find(v=>v.interest||v.date>=day);
+ return {...own,loans,debt:loans.reduce((n,l)=>n+l.remaining,0),
+  earned:entries.reduce((a,e)=>a+(e.kind==='dividend'?e.amount:0),0),
+  transactions:entries.map(({id,date,kind,amount})=>({id,date,kind,amount})).sort((a,b)=>b.date.localeCompare(a.date)),
+  preview:preview?{date:preview.date,amount:preview.missing.length||!preview.capital||own.amount===null?null:preview.allocations.find(a=>a.id===id)?.amount||0}:null};
+}
+export type MarketStatement=ReturnType<typeof marketStatement>;

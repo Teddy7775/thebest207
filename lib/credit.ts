@@ -3,6 +3,7 @@ import { type State,type Member,activeCycle,balance,businessDay,check,text,uid,a
 export type CreditPolicy={id:string;goldPercent:number;tontinePercent:number;validDays:number;cashReserve:number;adoptedAt:string;adoptedBy:string;reference:string};
 export type CreditVerification={id:string;memberId:string;cycleId:string;at:string;by:string;reference:string;goldOwned:number;goldBlocked:number;externalDebt:number;legacyArrears:number;futureTontineNet:number;hasBenefited:boolean;expected:number;onTime:number;entryIds:string[]};
 export type LoanIntention={id:string;memberId:string;amount:number;purpose:string;repaymentPlan:string;at:string;status:'submitted'|'information'|'forwarded'|'declined'|'withdrawn';assessment:CreditAssessment;decision?:string;decidedAt?:string;decidedBy?:string;loanId?:string};
+import {marketLiquidity} from './gold-operations.ts';
 export type CreditAssessment={at:string;cycleId:string;verifiedAt:string|null;policyAdopted:boolean;goldOwned:number|null;goldBlocked:number|null;goldAvailable:number|null;hasBenefited:boolean;tontineEligible:number|null;existingDebt:number|null;arrears:number|null;expected:number|null;onTime:number|null;fidelity:number|null;coveredAmount:number|null;collateralLimit:number|null;fundLimit:number|null;estimatedPrincipal:number|null;capacity:number;due:string|null;blockers:string[]};
 export const proposedCreditPolicy:CreditPolicy={id:'proposal',goldPercent:80,tontinePercent:50,validDays:30,cashReserve:0,adoptedAt:'',adoptedBy:'',reference:''};
 export const creditMessages:Record<string,[string,string]>={
@@ -13,7 +14,7 @@ export const creditMessages:Record<string,[string,string]>={
  arrears:['Des cotisations ou sanctions restent échues et impayées.','Contributions or penalties are overdue.'],
  loan:['Un prêt ou une demande de prêt est déjà en cours.','A loan or loan request is already outstanding.'],
  cycle:['Un cycle actif et sa prochaine AGE sont nécessaires au déblocage.','An active cycle and its next AGE are required for disbursement.'],
- funds:['Les liquidités GOLD disponibles ne permettent pas ce prêt.','Available GOLD cash does not support this loan.'],
+ funds:['Les liquidités disponibles du Money Market ne permettent pas ce prêt.','Available Money Market cash does not support this loan.'],
  collateral:['La couverture disponible ne permet pas un nouveau prêt.','Available security does not cover a new loan.'],
  inactive:['Le dossier doit être actif.','The membership must be active.']
 };
@@ -26,7 +27,7 @@ export function creditAssessment(s:State,memberId:string,now=new Date().toISOStr
  const hasBenefited=!!v?.hasBenefited||s.entries.some(e=>e.memberId===memberId&&e.cycleId===scope&&e.kind==='payout'&&e.amount<0)||!!s.sourcePayouts?.some(p=>p.memberId===memberId&&(p.cycleId===scope||!!cycle&&p.date>=cycle.start&&p.date<=cycle.end)&&p.date<=day&&p.amount>0);
  const due=cycle?.status==='active'?cycle.sessions.filter(x=>x.type==='age'&&x.date>day&&x.status==='planned').sort((a,b)=>a.date.localeCompare(b.date))[0]?.date:null;
  if(!policy.adoptedAt)blockers.push('policy');if(!m?.active)blockers.push('inactive');if(!cycle||!due)blockers.push('cycle');
- const fundLimit=Math.max(0,balance(s,'gold')-policy.cashReserve);
+ const fundLimit=marketLiquidity(s).available;
  const result:CreditAssessment={at:now,cycleId:scope,verifiedAt:v?.at||null,policyAdopted:!!policy.adoptedAt,goldOwned:null,goldBlocked:null,goldAvailable:null,hasBenefited,tontineEligible:null,existingDebt:null,arrears:null,expected:null,onTime:null,fidelity:null,coveredAmount:null,collateralLimit:null,fundLimit,estimatedPrincipal:null,capacity:0,due:due||null,blockers};
  if(!v){blockers.push('verification');return result;}
  if(Date.parse(now)-Date.parse(v.at)>policy.validDays*86400000||Date.parse(v.at)>Date.parse(now))blockers.push('stale');
