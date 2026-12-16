@@ -5,7 +5,7 @@ export async function deliverReceipt(id:string){
  const env=runtime();let claimed=false;
  const state=await mutatePaymentState(s=>{claimed=false;const p=s.payments?.find(p=>p.id===id),r=p?.receipt;if(!p||p.test||!p.credited||!r||['accepted','review'].includes(r.status))return s;
   if(!env.RESEND_API_KEY||!env.EMAIL_FROM){r.status='waiting_configuration';return s;}
-  const m=s.members.find(m=>m.id===p.memberId);if(!m?.email||(!m.userId&&m.accessVerified!==true)){r.status='waiting_address';return s;}
+  const m=s.members.find(m=>m.id===p.memberId);if(!m?.email||!m.active||m.accessSuspended||(!m.userId&&m.accessVerified!==true)){r.status='waiting_address';return s;}
   const now=Date.now();if(r.leaseUntil&&Date.parse(r.leaseUntil)>now)return s;
   if(r.firstAttempt&&now-Date.parse(r.firstAttempt)>23*3600000){r.status='review';r.error='Vérifier l’envoi auprès du prestataire avant une nouvelle tentative. / Check provider delivery before retrying.';return s;}
   r.firstAttempt=r.firstAttempt||new Date(now).toISOString();r.leaseUntil=new Date(now+60000).toISOString();r.to=r.to||m.email;r.from=r.from||env.EMAIL_FROM;r.attempts++;r.status='sending';claimed=true;return s;

@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 14.
+Code source de l’application communautaire, exporté à partir de la version 15.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,17 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 15 · Accès et confidentialité
+
+**Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
+
+1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
+2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
+3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
+4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
+5. **Incident** : la présidence peut suspendre l’accès en ligne, puis le rétablir après vérification. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
+6. Les sauvegardes intégrales et les feuilles brutes sont réservées à la présidence. Les responsables financiers habilités disposent du journal CSV. Tout export téléchargé doit être protégé séparément.
 
 ## Version 14
 

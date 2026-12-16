@@ -5,6 +5,7 @@ import {activeCycle,monthAdd,payoutAmount,type State,type Member} from '@/lib/do
 import {proposedCreditPolicy} from '@/lib/credit';
 import {orderLocked,ordinary,turns} from '@/lib/beneficiary-order';
 import {swapImpact} from '@/lib/coordination';
+import {SecurityDesk} from './member-security';
 import AdminCenter from './admin-center';
 
 type Props={permissions:(id:string)=>void;dossierId:string;s:State;actor:Member;lang:'fr'|'en';day:string;busy:boolean;section:string;selectSection:(v:string)=>void;go:(page:string)=>void;fmt:(value:number)=>string;act:(a:string,p:any)=>Promise<boolean>};
@@ -30,6 +31,7 @@ export default function CommandActions(props:Props){
  const name=(id:string)=>s.members.find(m=>m.id===id)?.name||id;
  const list=(x:typeof planned[number])=>x.beneficiaries.map(m=>name(m.memberId)+' · '+fmt(payoutAmount(c!.amount,m.weight))).join(' / ')||t('Aucun versement','No payout');
  const tabs=[
+  ['security',ShieldCheck,t('Sécurité des membres','Member security'),manage,s.admissions?.filter(a=>a.status==='pending').length],
   ['order',ListOrdered,t('Ordre de passage','Turn order'),!!c,review.length],
   ['dates',CalendarDays,t('Durée du cycle','Cycle duration'),!!c,0],
   ['credit',Landmark,t('Politique de crédit','Credit policy'),president,0],
@@ -56,6 +58,7 @@ export default function CommandActions(props:Props){
    <button className="text-button" onClick={()=>go('command:cycle')}>{t('Ouverture et tirage','Opening and draw')}<ChevronRight size={14}/></button></div>
   <div className="decision-tabs">{tabs.map(([id,Icon,label,show,count])=>show&&<button key={id} aria-expanded={id===section} onClick={()=>selectSection(section===id?'':id)}><Icon size={17}/>{label}{!!count&&<b>{count}</b>}</button>)}</div>
   {active&&<div className="decision-body" data-protect="" key={section}>
+   {section==='security'&&manage&&<SecurityDesk {...{s,actor,lang,act,busy,go}} initial={props.dossierId}/>}
    {section==='access'&&president&&<div className="cc-row"><label className="form-field"><span>{t('Droits et garanties individuels','Individual permissions and documents')}</span>
     <select value={memberId} onChange={e=>pickMember(e.target.value)}><option value="">{t('Choisir un membre','Choose member')}</option>{s.members.filter(m=>m.active).map(m=><option key={m.id} value={m.id}>{m.name} · {m.memberCode||m.id}</option>)}</select></label>
     <button className="button secondary" disabled={busy||!s.members.some(m=>m.active&&m.id===memberId)} onClick={()=>props.permissions(memberId)}>{t('Examiner les droits','Review permissions')}</button>

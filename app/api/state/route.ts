@@ -4,12 +4,15 @@ import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
 import { sourceArchive } from '@/lib/sources/archive';
 import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
-import { authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
+import {runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today()])));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+function allowBootstrap(id:string){
+ check(!!id&&runtime().THEBEST_SETUP_USER_ID===id,'Initialisation réservée au propriétaire configuré.','Only the configured owner can initialize.',403);
 }
 export async function GET(req:Request){try{
  const user=await authenticated(),hint=req.headers.get('X-Community-Stamp');
@@ -17,10 +20,11 @@ export async function GET(req:Request){try{
   const row=await db().prepare('SELECT version FROM communities WHERE id = ?').bind('thebest237').first<{version:number}>();
   if(row&&hint===await stamp(user.userId,row.version))return json({unchanged:true});
  }
- const data=await readState();if(!data)return json({setupRequired:true,user:{name:user.displayName,email:user.email}});const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json({...responseState(data.state,data.version,known),stamp:await stamp(user.userId,data.version),day:today()});}catch(e){return fail(e);}}
+ const data=await readState();if(!data){if(runtime().THEBEST_SETUP_USER_ID!==user.userId)return json({configurationRequired:true,setupId:user.userId});return json({setupRequired:true,user:{name:user.displayName,email:user.email}});}const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json({...responseState(data.state,data.version,known),stamp:await stamp(user.userId,data.version),day:today()});}catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
  if(input.action==='initialize'){
+  allowBootstrap(user.userId);
   check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||'Présidence TheBest237',email:user.email.toLowerCase(),userId:user.userId,role:'president',shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
   const archive=await sourceArchive();
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);

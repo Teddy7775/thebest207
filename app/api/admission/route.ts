@@ -1,8 +1,36 @@
-import {signedMember} from '@/lib/admissions';
-import { authenticated,readState,json,fail,body } from '@/lib/server';
-import { check } from '@/lib/domain';
-import { submitAdmission,decideAdmission } from '@/lib/admissions';
-import { mutatePaymentState } from '@/lib/payments/service';
+import {signedMember,submitAdmission,decideAdmission} from '@/lib/admissions';
+import {authenticated,readState,json,fail,body,saveState} from '@/lib/server';
+import {check} from '@/lib/domain';
 export const dynamic='force-dynamic';
-export async function GET(){try{const u=await authenticated(),data=await readState();check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);const actor=signedMember(data.state,u),office=actor&&['president','secretary'].includes(actor.role);return json({user:{email:u.email,name:u.fullName||''},office:!!office,requests:(data.state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>office?{...r,userId:undefined,registeredName:r.existingCode?data.state.members.find(m=>m.memberCode===r.existingCode)?.name:undefined}:{memberCode:r.memberCode,status:r.status,existingCode:r.existingCode,at:r.at}),memberCode:actor?.memberCode});}catch(e){return fail(e);}}
-export async function POST(req:Request){try{const u=await authenticated(),p=await body(req);const state=await mutatePaymentState(s=>{if(p.action==='submit')return submitAdmission(s,u,p);check(p.action==='decide','Action inconnue.','Unknown action.');const actor=signedMember(s,u);check(actor,'Accès bureau requis.','Committee access required.',403);return decideAdmission(s,actor,p);});return json({ok:true,request:state.admissions?.filter(r=>r.userId===u.userId).at(-1)?.memberCode});}catch(e){return fail(e);}}
+export async function GET(){try{
+ const u=await authenticated(),data=await readState();
+ check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);
+ const {state,version}=data,actor=signedMember(state,u),office=!!actor&&['president','secretary'].includes(actor.role);
+ if(!actor&&state.members.some(m=>m.userId===u.userId))return json({blocked:true,requests:[]});
+ const requests=(state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>{
+  const summary={memberCode:r.memberCode,status:r.status,existingCode:r.existingCode,at:r.at};
+  if(!office)return summary;
+  if(r.status!=='pending')return {...summary,id:r.id,name:r.name};
+  const m=r.existingCode?state.members.find(m=>m.memberCode===r.existingCode):undefined;
+  const ready=!r.existingCode||!!m&&m.active&&!m.accessSuspended&&!m.userId&&m.accessVerified===true&&m.email.toLowerCase()===r.email&&
+    (m.role==='member'||actor?.role==='president'&&m.role!=='president');
+  return {...summary,id:r.id,name:r.name,phone:r.phone,email:r.email,sponsorCode:r.sponsorCode,registeredName:m?.name,ready};
+ });
+ return json({user:{email:u.email,name:u.fullName||''},office,requests,memberCode:actor?.memberCode,version:office?version:undefined});
+}catch(e){return fail(e);}}
+export async function POST(req:Request){try{
+ const u=await authenticated(),p=await body(req),data=await readState();
+ check(data,'Espace non initialisé.','Community not initialized.',409);
+ const {state,version}=data;
+ if(p.action==='submit'){
+  const next=submitAdmission(state,u,p);
+  if(next.admissions?.length!==state.admissions?.length)await saveState(next,version);
+ }else{
+  check(p.action==='decide','Action inconnue.','Unknown action.');
+  const actor=signedMember(state,u);
+  check(actor,'Accès bureau requis.','Committee access required.',403);
+  check(p.version===version,'Actualisez et vérifiez à nouveau le dossier.','Refresh and review this record again.',409);
+  await saveState(decideAdmission(state,actor,p),version);
+ }
+ return json({ok:true});
+}catch(e){return fail(e);}}

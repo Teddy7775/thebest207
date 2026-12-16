@@ -70,14 +70,16 @@ test('existing account needs approval and a unique login; a claim cannot reserve
  assert.equal(signedMember(requested,u),undefined);
  assert.throws(()=>decideAdmission(requested,chair,{...decision,identityVerified:false}));
  assert.throws(()=>decideAdmission(requested,s.members[1],decision));
- const approved=decideAdmission(requested,chair,decision);
+ assert.throws(()=>decideAdmission(requested,chair,decision),/courriel/);
+ const verified=applyAction(requested,'chair','secureAccount',{operation:'verify',id:'a',email:u.email,reason:'Confirmed in person',confirm:true});
+ const approved=decideAdmission(verified,chair,decision);
  assert.equal(signedMember(approved,u).id,'a');
  assert.equal(signedMember(approved,{...u,userId:'other'}),undefined);
  assert.equal(approved.members.length,s.members.length);
  const conflict=submitAdmission(approved,{userId:'other',email:'b@example.test'},{...p,existingCode:'TB237-00002'});
  assert.throws(()=>decideAdmission(conflict,chair,{...decision,id:conflict.admissions[1].id}));
  for(const props of [{active:false},{accessVerified:true,email:'different@example.test'}]){
-  const invalid=structuredClone(requested);Object.assign(invalid.members[1],props);
+  const invalid=structuredClone(verified);Object.assign(invalid.members[1],props);
   assert.throws(()=>decideAdmission(invalid,chair,decision));
  }
 });

@@ -6,7 +6,7 @@ export function importSources(original:State,source:SourceArchive,ownerId:string
  const s=structuredClone(original);if(s.sourceVersion===source.version)return s;
  const owner=s.members.find(m=>m.id===ownerId);
  for(const p of source.members){
-  let m=s.members.find(m=>m.sourceKey===p.key)||s.members.find(m=>p.aliases.some(a=>normalName(a)===normalName(m.name)));
+  let m=s.members.find(m=>m.sourceKey===p.key)||s.members.find(m=>!m.userId&&!m.sourceKey&&!m.accessVerified&&m.id!==ownerId&&p.aliases.some(a=>normalName(a)===normalName(m.name)));
   // Only the authenticated owner may be matched by a uniquely sourced email.
   if(!m&&owner?.email&&owner.email===p.email&&!p.identityReview)m=owner;
   if(!m){m={id:p.id,name:p.name,email:'',role:'member',shares:Math.max(.5,p.drawShares||.5),groups:Array.from({length:Math.max(1,p.drawShares)},()=>6),active:p.activeSource,completedCycles:0,joined:'',docs:false,consent:false};s.members.push(m);}
