@@ -1,4 +1,5 @@
 import {queueReceipt} from './receipts.ts';
+import {CHARTER} from '../charter.ts';
 import { type State,type Member,check,cents,uid,activeCycle,paidContribution,balance,businessDay,cycleParticipants } from '../domain.ts';
 import type { Payment } from './model';
 export const payableKinds=['contribution','gold','membership','death','operating','bureau','age_budget','replenishment','savings','fine'] as const;
@@ -9,13 +10,13 @@ export function newPayment(s:State,actor:Member,input:any,provider:'stripe'|'pay
  check(member.id===actor.id||['president','treasurer','financial_secretary'].includes(actor.role),'Paiement pour ce membre refusé.','Payment for this member denied.',403);
  check(payableKinds.includes(input.kind),'Cette catégorie ne peut pas être payée ici.','This category cannot be paid here.');
  if(input.kind==='fine'){const f=s.fines.find(f=>f.id===input.fineId&&f.memberId===member.id&&!f.waived);check(f&&input.amount<=f.amount-f.paid,'Sanction introuvable ou montant supérieur au solde.','Penalty missing or amount exceeds balance.');}
- const amount=cents(input.amount);if(input.kind==='membership')check(amount<=50000-balance(s,'membership_paid',member.id),'Le droit d’adhésion restant est dépassé.','Remaining membership fee exceeded.');if(input.kind==='death')check(amount<=60000-s.entries.filter(e=>e.memberId===member.id&&e.kind==='death').reduce((a,e)=>a+e.amount,0),'La dotation décès restante est dépassée.','Remaining death fund contribution exceeded.');check(amount<=10000000,'Maximum de 100 000 $ par opération.','Maximum $100,000 per transaction.');const cycle=activeCycle(s),session=cycle?.sessions.find(x=>x.id===input.sessionId);
- if(['operating','bureau'].includes(input.kind))check(cycle&&amount<=3000-s.entries.filter(e=>e.cycleId===cycle.id&&e.memberId===member.id&&e.kind===input.kind).reduce((a,e)=>a+e.amount,0),'Contribution annuelle restante dépassée.','Remaining annual contribution exceeded.');
+ const amount=cents(input.amount);if(input.kind==='membership')check(amount<=CHARTER.membership-balance(s,'membership_paid',member.id),'Le droit d’adhésion restant est dépassé.','Remaining membership fee exceeded.');if(input.kind==='death')check(amount<=CHARTER.death-s.entries.filter(e=>e.memberId===member.id&&e.kind==='death').reduce((a,e)=>a+e.amount,0),'La dotation décès restante est dépassée.','Remaining death fund contribution exceeded.');check(amount<=10000000,'Maximum de 100 000 $ par opération.','Maximum $100,000 per transaction.');const cycle=activeCycle(s),session=cycle?.sessions.find(x=>x.id===input.sessionId);
+ if(['operating','bureau'].includes(input.kind))check(cycle&&amount<=CHARTER[input.kind==='bureau'?'bureau':'operating']-s.entries.filter(e=>e.cycleId===cycle.id&&e.memberId===member.id&&e.kind===input.kind).reduce((a,e)=>a+e.amount,0),'Contribution annuelle restante dépassée.','Remaining annual contribution exceeded.');
  if(input.kind==='contribution'){check(cycleParticipants(s).some(m=>m.id===input.memberId),'Membre non reconduit dans ce cycle.','Member not renewed in this cycle.');
   check(cycle?.status==='active'&&session?.type==='ordinary'&&session.status==='planned','Séance ordinaire active requise.','Active ordinary meeting required.');
   check(amount<=cycle.amount*member.shares-paidContribution(s,session.id,member.id),'Le montant dépasse le solde de la cotisation.','Amount exceeds the contribution balance.');
  }
- if(input.kind==='gold'&&input.sessionId)check(session?.type==='age'&&session.status==='planned','AGE non clôturée requise.','Open AGE required.');
+ if(input.kind==='gold'&&input.sessionId)check(cycle?.status==='active'&&session?.type==='age'&&session.status==='planned','AGE non clôturée requise.','Open AGE required.');
  check(!(s.payments||[]).some(p=>p.memberId===member.id&&p.kind===input.kind&&p.sessionId===(input.sessionId||undefined)&&['creating','pending'].includes(p.status)),'Un paiement similaire attend déjà confirmation. Actualisez son statut avant de recommencer.','A similar payment is pending. Refresh its status before starting another.',409);
  return {description:String(input.description||'').slice(0,250),fineId:input.kind==='fine'?input.fineId:undefined,sessionDate:session?.date,id:input.id,provider,memberId:member.id,kind:input.kind,account:accountFor(input.kind),amount,currency:'USD',cycleId:cycle?.id||'opening',sessionId:input.sessionId||undefined,createdBy:actor.id,createdAt:now,updatedAt:now,status:'creating',refunded:0,disputed:false,test};
 }

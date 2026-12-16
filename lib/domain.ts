@@ -1,3 +1,4 @@
+import {CHARTER,withheldFee} from './charter.ts';
 import {byTurn,orderLocked,turns,type Turn} from './beneficiary-order.ts';
 import {ageAttendance,type AgeCalls} from './age-attendance.ts';
 import {goldHolding,recordGoldBasis,settleGoldPeriod} from './gold-operations.ts';
@@ -12,10 +13,12 @@ export type Loan={interestMode?:'withheld';withheldInterest?:number;netDisbursed
 export type Fine={id:string;memberId:string;sessionId?:string;reason:string;amount:number;paid:number;due:string;doubled:boolean;waived:boolean};
 export type Proposal={id:string;memberId:string;amount:number;account:string;kind:string;memo:string;createdBy:string;status:'pending'|'approved'|'rejected';createdAt:string;sessionId?:string;category?:string};
 export type Notice={category?:'news'|'announcement'|'personal';id:string;to:string[];subject:string;body:string;channel:'inapp'|'email';status:'draft'|'published'|'queued'|'sent'|'failed'|'sending';at:string;scheduledFor:string;readBy:string[];error?:string;providerId?:string};
-export type State={goldBases?:import('./gold-operations').GoldBasis[];goldSettlements?:import('./gold-operations').GoldSettlement[];adminAccessRequests?:{id:string;memberId:string;role:Role;reason:string;status:'pending'|'approved'|'rejected';at:string;decidedBy?:string}[];sourceCorrections?:import('./sources/corrections').SourceCorrection[];creditPolicy?:import('./credit').CreditPolicy;creditVerifications?:import('./credit').CreditVerification[];loanIntentions?:import('./credit').LoanIntention[];sourceCycleId?:string;sourcePayouts?:{memberId:string;cycleId:string;date:string;amount:number}[];admissions?:import('./admissions').Admission[];sourceVersion?:string;sourceReviews?:Record<string,{by:string;at:string;note:string}>;payments?:import('./payments/model').Payment[];members:Member[];cycles:Cycle[];entries:Entry[];loans:Loan[];fines:Fine[];proposals:Proposal[];notices:Notice[];audit:{id:string;at:string;actor:string;action:string;detail:string}[];processed:string[];settings:{timezone:string;goldPerAge:number;ageCount:number;distributionAccepted:boolean;sourceImported:boolean};archiveIndex:{id:string;name:string;at:string}[]};
+export type CycleInput={name:string;start:string;end:string;amount:number;ageDates:string[];participants:NonNullable<Cycle['participants']>};
+export type CyclePlan=CycleInput&{id:string;updatedAt:string;updatedBy:string;reference:string};
+export type State={cyclePlan?:CyclePlan;goldBases?:import('./gold-operations').GoldBasis[];goldSettlements?:import('./gold-operations').GoldSettlement[];adminAccessRequests?:{id:string;memberId:string;role:Role;reason:string;status:'pending'|'approved'|'rejected';at:string;decidedBy?:string}[];sourceCorrections?:import('./sources/corrections').SourceCorrection[];creditPolicy?:import('./credit').CreditPolicy;creditVerifications?:import('./credit').CreditVerification[];loanIntentions?:import('./credit').LoanIntention[];sourceCycleId?:string;sourcePayouts?:{memberId:string;cycleId:string;date:string;amount:number}[];admissions?:import('./admissions').Admission[];sourceVersion?:string;sourceReviews?:Record<string,{by:string;at:string;note:string}>;payments?:import('./payments/model').Payment[];members:Member[];cycles:Cycle[];entries:Entry[];loans:Loan[];fines:Fine[];proposals:Proposal[];notices:Notice[];audit:{id:string;at:string;actor:string;action:string;detail:string}[];processed:string[];settings:{timezone:string;goldPerAge:number;ageCount:number;distributionAccepted:boolean;sourceImported:boolean};archiveIndex:{id:string;name:string;at:string}[]};
 export const roles:Role[]=['president','treasurer','secretary','censor','auditor','financial_secretary','investment_director','member'];
 export const FINES=[
- ['age_absence',50,'Absence AGE non justifiée','Unexcused AGE absence'],['age_late',20,'Retard AGE','Late to AGE'],
+ ['age_absence',CHARTER.absence/100,'Absence AGE non justifiée','Unexcused AGE absence'],['age_late',CHARTER.late/100,'Retard AGE','Late to AGE'],
  ['noise',2,'Bavardage / téléphone','Talking / phone'],['disruption',10,'Trouble de séance','Disruption'],['interrupt',5,'Coupe-parole','Interruption'],['visit',50,'Visite non autorisée','Unauthorized visit'],['misconduct',300,'Indiscipline caractérisée','Serious misconduct'],
  ['tontine_late',20,'Retard tontine par nom','Late contribution per share'],['failure_before',50,'Échec avant bénéfice par nom','Default before payout per share'],['failure_after',100,'Échec après bénéfice par nom','Default after payout per share'],
  ['mourning_visit',25,'Absence visite de deuil','Missed condolence visit'],['scarf',20,'Écharpe absente','Missing scarf'],['wake_late_food',25,'Veillée : retard avec apport','Wake: late with contribution'],['wake_late_nofood',75,'Veillée : retard sans apport','Wake: late without contribution'],['wake_early',40,'Veillée : départ avant minuit','Wake: early departure'],['wake_absent_food',60,'Veillée : absence avec apport','Wake: absent with contribution'],['wake_absent_nofood',100,'Veillée : absence sans apport','Wake: absent without contribution']
@@ -31,7 +34,7 @@ export function monthAdd(date:string,n:number){const d=new Date(date+'T12:00:00Z
 export function dateValid(d:any){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;}
 export function cents(v:any){check(typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=100000000,'Montant invalide (centimes entiers).','Invalid amount (integer cents).');return v;}
 export function text(v:any,max=250){check(typeof v==='string'&&v.trim().length>0&&v.trim().length<=max,'Texte obligatoire ou trop long.','Text required or too long.');return v.trim();}
-export function emptyState():State{return {members:[],cycles:[],entries:[],loans:[],fines:[],proposals:[],notices:[],audit:[],processed:[],settings:{timezone:'America/New_York',goldPerAge:50000,ageCount:3,distributionAccepted:false,sourceImported:false},archiveIndex:[]};}
+export function emptyState():State{return {members:[],cycles:[],entries:[],loans:[],fines:[],proposals:[],notices:[],audit:[],processed:[],settings:{timezone:'America/New_York',goldPerAge:CHARTER.gold,ageCount:CHARTER.assemblies,distributionAccepted:false,sourceImported:false},archiveIndex:[]};}
 export function cycleParticipants(s:State,c=activeCycle(s)){return c?.participants?c.participants.map(p=>{const m=s.members.find(m=>m.id===p.memberId);return m?{...m,shares:p.shares,groups:p.groups}:null;}).filter((m):m is Member=>m!==null):s.members.filter(m=>m.active);}
 export function activeCycle(s:State){return s.cycles.find(c=>c.status!=='closed');}
 export function balance(s:State,account:string,memberId?:string){return s.entries.filter(e=>e.account===account&&(!memberId||e.memberId===memberId)).reduce((a,e)=>a+e.amount,0);}
@@ -46,15 +49,15 @@ export function allocate(pool:number,weights:{id:string;amount:number}[]){
  for(let i=0;i<rest;i++)amounts[i].amount++;return amounts.map(({id,amount})=>({id,amount}));
 }
 export function secureShuffle<T>(items:T[]){let a=[...items];for(let i=a.length-1;i>0;i--){const max=Math.floor(0x100000000/(i+1))*(i+1);let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0];}while(x>=max);const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
-export const TONTINE_ROUNDS=20;
-export const AGE_COUNT=3;
+export const TONTINE_ROUNDS=CHARTER.rounds;
+export const AGE_COUNT=CHARTER.assemblies;
 export function payoutAmount(amount:number,shares:number){return Math.round(amount*TONTINE_ROUNDS*shares);}
 export function schedule(start:string,end:string,ageDates:string[]):Session[]{
  check(dateValid(start)&&dateValid(end)&&end>start,'Dates du cycle invalides.','Invalid cycle dates.');
  check(new Date(start+'T12:00:00Z').getUTCDay()===6,'Le premier jour doit être un samedi.','The first date must be a Saturday.');
  check(ageDates.length===AGE_COUNT&&ageDates.includes(start)&&ageDates.every(d=>dateValid(d)&&d>=start&&d<=end)&&new Set(ageDates).size===AGE_COUNT,'Trois AGE sont requises, dont celle d’ouverture à la date de début.','Three AGE meetings are required, including the opening AGE on the start date.');
  const sessions:Session[]=ageDates.map(date=>({id:uid(),date,type:'age',status:'planned',notes:'',attendance:{},beneficiaries:[]}));
- let count=0;for(let d=dateAdd(start,14);d<=end&&count<TONTINE_ROUNDS;d=dateAdd(d,14)){if(ageDates.includes(d))continue;sessions.push({id:uid(),date:d,type:'ordinary',status:'planned',notes:'',attendance:{},beneficiaries:[]});count++;}
+ let count=0;for(let d=dateAdd(start,CHARTER.intervalDays);d<=end&&count<TONTINE_ROUNDS;d=dateAdd(d,CHARTER.intervalDays)){if(ageDates.includes(d))continue;sessions.push({id:uid(),date:d,type:'ordinary',status:'planned',notes:'',attendance:{},beneficiaries:[]});count++;}
  check(count===TONTINE_ROUNDS,'La durée doit permettre 20 séances de tontine, hors AGE. Prolongez la date de fin.','The duration must allow 20 ordinary meetings, excluding AGE. Extend the end date.');
  return sessions.sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -62,10 +65,51 @@ function permitted(actor:Member,allowed:Role[]){check(actor.active&&allowed.incl
 function member(s:State,id:string){const m=s.members.find(m=>m.id===id);check(m&&m.active,'Membre introuvable ou inactif.','Member not found or inactive.');return m;}
 function entry(s:State,actor:Member,now:string,data:Partial<Entry>&{amount:number;kind:string;account:string;memo:string}){const c=activeCycle(s),day=businessDay(now,s.settings.timezone);const session=data.sessionId?c?.sessions.find(x=>x.id===data.sessionId):c?.sessions.find(x=>x.date===day);if(data.sessionId)check(session,'Séance introuvable.','Meeting not found.');if(session){check(session.status==='planned','La séance de cette date est déjà clôturée.','The meeting for this date is already closed.');check(session.date<=day,'Impossible d’enregistrer des fonds sur une séance future.','Cannot record funds against a future meeting.');}const e:Entry={id:uid(),at:now,date:session?.date||day,cycleId:c?.id||'opening',actor:actor.id,...data,sessionId:session?.id||data.sessionId};s.entries.push(e);return e;}
 function addFine(s:State,m:Member,sessionId:string|undefined,reason:string,amount:number,day:string){s.fines.push({id:uid(),memberId:m.id,sessionId,reason,amount,paid:0,due:monthAdd(day,1),doubled:false,waived:false});}
+// A future plan is kept out of cycles until the previous one has been archived.
+export function validateCycle(s:State,p:any,editingId?:string){
+ const start=text(p.start,10);
+ check(dateValid(start),'Date de début invalide.','Invalid start date.');
+ const end=p.end?text(p.end,10):dateAdd(monthAdd(start,11),-1);
+ const name=text(p.name,80),amount=cents(p.amount);
+ check(dateValid(end)&&end<=monthAdd(start,36),'Date de fin invalide (maximum 36 mois).','Invalid end date (36 months maximum).');
+ check(s.cycles.every(c=>c.id===editingId||c.end<start),'Le début doit suivre la fin du dernier cycle.','Start after the previous cycle ends.');
+ check(!s.cycles.some(c=>c.id!==editingId&&c.name.trim().toLowerCase()===name.toLowerCase()),'Ce nom de cycle existe déjà.','Cycle name already exists.');
+ if(editingId&&s.cyclePlan)check(end<s.cyclePlan.start,'Chevauchement avec le cycle préparé.','Overlaps the next cycle plan.');
+ check(Array.isArray(p.ageDates)&&p.ageDates.length===AGE_COUNT,'Trois AGE doivent être programmées.','Three AGE dates are required.');
+ const ageDates=[...p.ageDates];check(ageDates[0]===start&&ageDates[1]>start&&ageDates[2]>ageDates[1],'Les trois AGE doivent se suivre dans l’ordre des dates.','The three assemblies must be in chronological order.');const sessions=schedule(start,end,ageDates);
+ const roster=p.participants??s.members.filter(m=>m.active).map(m=>({memberId:m.id,shares:m.shares,groups:m.groups}));
+ check(Array.isArray(roster)&&roster.length>0&&roster.length<=s.members.length&&new Set(roster.map(x=>x?.memberId)).size===roster.length,'Sélectionnez au moins un membre, sans doublon.','Select at least one member, without duplicates.');
+ const participants=roster.map(x=>{
+  check(s.members.some(m=>m.id===x?.memberId&&m.active),'Membre inconnu ou inactif.','Unknown or inactive member.');
+  check(Number.isFinite(x.shares)&&x.shares>=.5&&x.shares<=20&&Number.isInteger(x.shares*2)&&Array.isArray(x.groups)&&x.groups.length===Math.ceil(x.shares)&&x.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Vérifiez les parts et les groupes (1 à 9, un par nom).','Check shares and groups (1 to 9, one per share).');
+  check(Number.isSafeInteger(amount*x.shares),'Le tarif crée une fraction de centime pour les demi-parts.','Half shares must be payable in whole cents.');
+  return {memberId:x.memberId,shares:x.shares,groups:[...x.groups]};
+ });
+ const input:CycleInput={start,end,name,amount,ageDates,participants};
+ return {input,sessions};
+}
+export function editableCycle(s:State,c:Cycle){
+ const ids=new Set(c.sessions.map(x=>x.id));
+ return c.status==='draft'&&!c.takeover&&!c.drawn&&c.sessions.every(x=>x.status==='planned'&&!x.notes&&!x.decisions?.length&&!Object.keys(x.attendance).length&&!x.beneficiaries.length)
+ &&!s.entries.some(e=>e.cycleId===c.id||ids.has(e.sessionId||'')||ids.has(e.obligationSessionId||''))
+ &&!s.loans.some(l=>l.cycleId===c.id)&&!(s.payments||[]).some(v=>v.cycleId===c.id)
+ &&![...s.proposals,...s.fines].some(v=>ids.has(v.sessionId||''))
+ &&!(s.creditVerifications||[]).some(v=>v.cycleId===c.id)&&!(s.goldSettlements||[]).some(v=>v.cycleId===c.id);
+}
+export function closingChecks(s:State,c:Cycle){
+ return {
+  meetings:c.sessions.filter(x=>x.status!=='closed').length,
+  loans:s.loans.filter(l=>['pending','active'].includes(l.status)).length,
+  proposals:s.proposals.filter(q=>q.status==='pending').length,
+  payments:(s.payments||[]).filter(p=>p.cycleId===c.id&&!p.test&&(['creating','pending','disputed'].includes(p.status)||p.disputed||p.status==='paid'&&!p.credited||p.credited&&!p.settled&&p.amount>(p.refunded||0))).length,
+  balance:balance(s,'tontine')
+ };
+}
 export function applyAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
  if(action==='meetingBatch')return applyMeetingBatch(original,actorId,p,now);
  if(['setCreditPolicy','verifyCredit','loanIntention','reviewIntention'].includes(action))return applyCreditAction(original,actorId,action,p,now);
  const s:State=structuredClone(original),actor=member(s,actorId),day=businessDay(now,s.settings.timezone),cycle=activeCycle(s);const finance:Role[]=['president','treasurer','financial_secretary'];const office:Role[]=['president','treasurer','secretary','financial_secretary'];
+ if(['closeSession','settleGoldPeriod'].includes(action)||(action==='proposeExpense'&&p.sessionId))check(cycle?.status!=='draft','Activez le cycle avant cette opération.','Activate the cycle before this operation.');
  switch(action){
  case 'recordGoldBasis':recordGoldBasis(s,actor,p,now);break;
  case 'settleGoldPeriod':check(p.confirm===true,'Confirmation requise.','Confirmation required.');settleGoldPeriod(s,actor,p.sessionId,p.reference,now);break;
@@ -87,15 +131,43 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   permitted(actor,['president']);const m=member(s,p.id);check(m.id!==actor.id||p.role===actor.role,'Vous ne pouvez pas retirer votre propre rôle.','You cannot remove your own role.');
   check(roles.includes(p.role),'Rôle invalide.','Invalid role.');m.role=p.role;m.docs=!!p.docs;m.consent=!!p.consent;
   if(p.shares!==undefined&&Number(p.shares)!==m.shares){check(!cycle?.drawn,'Noms figés après tirage.','Shares locked after draw.');const v=Number(p.shares);check(v>=0.5&&v<=20&&Number.isInteger(v*2),'Nombre de noms invalide.','Invalid number of shares.');m.shares=v;}
-  if(p.groups&&JSON.stringify(p.groups)!==JSON.stringify(m.groups)){check(!cycle?.drawn,'Groupes figés après tirage.','Groups locked after draw.');check(p.groups.length===Math.ceil(m.shares)&&p.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes invalides.','Invalid groups.');m.groups=p.groups;}if(cycle&&!cycle.drawn&&cycle.participants){const part=cycle.participants.find(p=>p.memberId===m.id);if(part){part.shares=m.shares;part.groups=[...m.groups];}}break;
+  if(p.groups&&JSON.stringify(p.groups)!==JSON.stringify(m.groups)){check(!cycle?.drawn,'Groupes figés après tirage.','Groups locked after draw.');check(p.groups.length===Math.ceil(m.shares)&&p.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes invalides.','Invalid groups.');m.groups=p.groups;}if(cycle&&!cycle.drawn&&cycle.participants){const part=cycle.participants.find(p=>p.memberId===m.id);const old=original.members.find(v=>v.id===m.id)!;if(part&&(old.shares!==m.shares||JSON.stringify(old.groups)!==JSON.stringify(m.groups))){check(editableCycle(s,cycle),'Engagements verrouillés.','Commitments locked.');check(m.groups.length===Math.ceil(m.shares)&&Number.isSafeInteger(cycle.amount*m.shares),'Engagement ou groupes invalides.','Invalid contribution or groups.');part.shares=m.shares;part.groups=[...m.groups];cycle.rulesAccepted=false;s.settings.distributionAccepted=false;}}break;
  }
+ case 'saveCyclePlan':{
+  permitted(actor,office);
+  check((p.planId||null)===(s.cyclePlan?.id||null),'Préparation modifiée : rechargez.','Plan changed: refresh.',409);
+  const {input}=validateCycle(s,p);
+  s.cyclePlan={...input,id:uid(),updatedAt:now,updatedBy:actor.id,reference:text(p.reference,500)};
+  break;
+ }
+ case 'openCyclePlan':
  case 'createCycle':{
-  permitted(actor,office);check(!cycle,'Clôturez le cycle actuel avant de créer le suivant.','Close the current cycle first.');const start=text(p.start,10),end=p.end?text(p.end,10):dateAdd(monthAdd(start,11),-1);
-  check(Array.isArray(p.ageDates)&&p.ageDates.length===AGE_COUNT,'Trois AGE doivent être programmées.','Three AGE dates are required.');
-  const roster=p.participants||s.members.filter(m=>m.active).map(m=>({memberId:m.id,shares:m.shares,groups:m.groups}));check(Array.isArray(roster)&&roster.length>0&&new Set(roster.map((x:any)=>x.memberId)).size===roster.length,'Liste de reconduction invalide.','Invalid renewal roster.');roster.forEach((x:any)=>{check(s.members.some(m=>m.id===x.memberId&&m.active),'Membre inconnu ou inactif : réactivez son adhésion avant la reconduction.','Unknown or inactive member: reactivate membership before renewal.');check(Number.isFinite(x.shares)&&x.shares>=.5&&x.shares<=20&&Number.isInteger(x.shares*2)&&Array.isArray(x.groups)&&x.groups.length===Math.ceil(x.shares)&&x.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Noms ou groupes invalides.','Invalid shares or groups.');});
-  s.cycles.push({participants:roster,id:uid(),name:text(p.name,80),start,end,amount:cents(p.amount),status:'draft',sessions:schedule(start,end,p.ageDates),drawn:false,rulesAccepted:false});break;
+  if(action==='openCyclePlan'){
+   permitted(actor,['president']);
+   check(s.cyclePlan&&s.cyclePlan.id===p.planId&&p.confirm===true,'Confirmez la dernière préparation.','Confirm the latest plan.',409);
+  }else{
+   permitted(actor,['president']);
+   check(!s.cyclePlan,'Ouvrez la préparation enregistrée dans le centre de commande.','Open the saved plan in the command center.',409);
+  }
+  check(!cycle,'Clôturez le cycle actuel avant de créer le suivant.','Close the current cycle first.');
+  const {input,sessions}=validateCycle(s,s.cyclePlan||p);
+  const {ageDates,...config}=input;
+  s.cycles.push({...config,id:uid(),status:'draft',sessions,drawn:false,rulesAccepted:false});
+  delete s.cyclePlan;
+  s.settings.distributionAccepted=false;
+  break;
  }
- case 'acceptRules':permitted(actor,['president']);check(cycle&&cycle.status==='draft','Cycle en préparation requis.','Draft cycle required.');check(p.confirm===true,'Validation explicite requise.','Explicit confirmation required.');cycle.rulesAccepted=true;s.settings.distributionAccepted=true;break;
+ case 'editDraftCycle':{
+  permitted(actor,['president']);
+  check(cycle&&cycle.id===p.id&&editableCycle(s,cycle),'Les opérations ou le tirage verrouillent ce cycle.','Activity or the draw has locked this cycle.',409);
+  const {input,sessions}=validateCycle(s,p,cycle.id);
+  text(p.reference,500);
+  const {ageDates,...config}=input;
+  Object.assign(cycle,config,{sessions,rulesAccepted:false});
+  s.settings.distributionAccepted=false;
+  break;
+ }
+ case 'acceptRules':permitted(actor,['president']);check(cycle&&cycle.status==='draft'&&!cycle.takeover,'Cycle en préparation requis.','Draft cycle required.');check(p.confirm===true,'Validation explicite requise.','Explicit confirmation required.');cycle.rulesAccepted=true;s.settings.distributionAccepted=true;break;
  case 'draw':{
   permitted(actor,['president','secretary']);check(cycle&&cycle.status==='draft'&&!cycle.drawn&&!orderLocked(cycle)&&cycle.rulesAccepted,'Validez les règles du cycle avant le tirage unique.','Approve cycle rules before the one-time draw.');
   const members=cycleParticipants(s,cycle),sessions=cycle.sessions.filter(x=>x.type==='ordinary');const total=members.reduce((a,m)=>a+m.shares,0);
@@ -122,7 +194,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   permitted(actor,['president']);check(cycle&&day<monthAdd(cycle.start,2),'Modification limitée aux deux premiers mois du cycle.','Changes are limited to the first two calendar months.');text(p.reason,500);check(p.confirm===true,'Confirmez les conséquences sur le calendrier.','Confirm the calendar impact.');check(dateValid(p.end)&&p.end>cycle.start&&p.end<=monthAdd(cycle.start,36),'Date de fin invalide (maximum 36 mois).','Invalid end date (36 months maximum).');
   const ages=cycle.sessions.filter(x=>x.type==='age').map(x=>x.date);check(ages.every(d=>d<=p.end),'La fin doit inclure les AGE déjà programmées.','The end must include the scheduled AGE meetings.');
   check(cycle.sessions.every(x=>x.date<=p.end),'La fin doit inclure toutes les séances prévues.','The end must include every scheduled meeting.');
-  const before=structuredClone(cycle),next=cycle.sessions;
+  check(!s.cyclePlan||p.end<s.cyclePlan.start,'Chevauchement avec le prochain cycle.','Overlaps the next cycle plan.');const before=structuredClone(cycle),next=cycle.sessions;
   cycle.end=p.end;cycle.sessions=next;s.audit.push({id:uid(),at:now,actor:actor.id,action:'cycleCalendarChanged',detail:JSON.stringify({reason:p.reason,before:{end:before.end,sessions:before.sessions.map(x=>({id:x.id,date:x.date}))},after:{end:cycle.end,sessions:next.map(x=>({id:x.id,date:x.date}))}})});break;
  }
  case 'ageRollCall':{
@@ -142,13 +214,13 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'notes':{permitted(actor,office);const x=cycle?.sessions.find(x=>x.id===p.sessionId);check(x&&x.status==='planned','Séance clôturée ou absente.','Meeting closed or missing.');x.notes=String(p.notes||'').slice(0,10000);break;}
  case 'receipt':{
   permitted(actor,finance);const m=member(s,p.memberId),amount=cents(p.amount),kind=text(p.kind,30);const kinds=['contribution','gold','membership','death','savings','operating','bureau','age_budget','replenishment'];check(kinds.includes(kind),'Type de versement invalide.','Invalid payment type.');
-  let x=cycle?.sessions.find(x=>x.id===p.sessionId);if(p.sessionId)check(x&&x.status==='planned','Séance clôturée ou absente.','Meeting closed or missing.');
+  let x=cycle?.sessions.find(x=>x.id===p.sessionId);if(p.sessionId)check(cycle?.status==='active'&&x&&x.status==='planned','Séance clôturée ou absente.','Meeting closed or missing.');
   if(kind==='contribution'){check(cycleParticipants(s,cycle).some(x=>x.id===m.id),'Membre non inscrit à ce cycle.','Member not enrolled in this cycle.');check(cycle?.status==='active'&&x?.type==='ordinary','Cotisation ordinaire réservée aux séances ordinaires actives.','Tontine contributions require an active ordinary meeting.');check(p.method==='cash','Le règlement impose un versement en espèces.','The rules require cash.');check(p.denominationConfirmed===true,'Confirmez les coupures de 20 $ et plus.','Confirm banknotes of $20 or more.');check(paidContribution(s,x.id,m.id)+amount<=cycle.amount*(cycle.participants?.find(p=>p.memberId===m.id)?.shares??m.shares),'Le versement dépasse la cotisation attendue.','Payment exceeds the expected contribution.');}
   if(kind==='gold')check(!(s.goldSettlements||[]).some(v=>v.date>(x?.date||day)),'Répartition déjà clôturée pour cette date. Enregistrez l’apport à la date réelle suivante.','Distribution already closed for this date. Record the deposit on its subsequent actual date.');
   if(kind==='gold'&&x)check(x.type==='age','Les apports GOLD de séance sont collectés en AGE.','Meeting GOLD deposits are collected at AGE.');
-  if(kind==='membership')check(balance(s,'membership_paid',m.id)+amount<=50000,'Le droit d’adhésion est de 500 $.','Membership fee is $500.');
-  if(kind==='death')check(s.entries.filter(e=>e.kind==='death'&&e.memberId===m.id).reduce((a,e)=>a+e.amount,0)+amount<=60000,'La dotation initiale est de 600 $.','The initial contribution is $600.');
-  if(['operating','bureau'].includes(kind)){check(cycle,'Cycle requis.','Cycle required.');check(s.entries.filter(e=>e.cycleId===cycle.id&&e.memberId===m.id&&e.kind===kind).reduce((a,e)=>a+e.amount,0)+amount<=3000,'Contribution de 30 $ par cycle.','Contribution is $30 per cycle.');}
+  if(kind==='membership')check(balance(s,'membership_paid',m.id)+amount<=CHARTER.membership,'Le droit d’adhésion est de 500 $.','Membership fee is $500.');
+  if(kind==='death')check(s.entries.filter(e=>e.kind==='death'&&e.memberId===m.id).reduce((a,e)=>a+e.amount,0)+amount<=CHARTER.death,'La dotation initiale est de 600 $.','The initial contribution is $600.');
+  if(['operating','bureau'].includes(kind)){check(cycle,'Cycle requis.','Cycle required.');check(s.entries.filter(e=>e.cycleId===cycle.id&&e.memberId===m.id&&e.kind===kind).reduce((a,e)=>a+e.amount,0)+amount<=CHARTER[kind==='bureau'?'bureau':'operating'],'Contribution de 30 $ par cycle.','Contribution is $30 per cycle.');}
   const account=kind==='contribution'?'tontine':kind==='gold'?'gold':kind==='savings'?'savings':kind==='death'||kind==='replenishment'?'death':'association';
   const e=entry(s,actor,now,{memberId:m.id,amount,kind,account,sessionId:x?.id,memo:text(p.memo||'Versement / Payment',500)});
   if(kind==='membership')entry(s,actor,now,{memberId:m.id,amount,kind:'membership_tracking',account:'membership_paid',relatedId:e.id,sessionId:x?.id,memo:e.memo});break;
@@ -162,7 +234,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   entry(s,actor,now,{...e,id:uid(),at:now,date:day,actor:actor.id,amount:-e.amount,relatedId:e.id,memo:text(p.reason,500)});if(e.kind==='membership')entry(s,actor,now,{amount:-e.amount,kind:'membership_tracking',account:'membership_paid',memberId:e.memberId,memo:p.reason,relatedId:e.id});break;
  }
  case 'fine':{
-  permitted(actor,['president','censor']);const m=member(s,p.memberId),rule=FINES.find(x=>x[0]===p.reason);check(rule,'Sanction inconnue.','Unknown penalty.');let amount=rule[1]*100;if(['tontine_late','failure_before','failure_after'].includes(rule[0]))amount*=m.shares;
+  permitted(actor,['president','censor']);const m=member(s,p.memberId),rule=FINES.find(x=>x[0]===p.reason);check(rule,'Sanction inconnue.','Unknown penalty.');let amount=rule[1]*100;if(['tontine_late','failure_before','failure_after'].includes(rule[0]))amount*=cycle?.participants?.find(p=>p.memberId===m.id)?.shares??m.shares;
   if(p.sessionId)check(cycle?.sessions.some(x=>x.id===p.sessionId&&x.status==='planned'),'Séance invalide.','Invalid meeting.');addFine(s,m,p.sessionId,rule[0],amount,day);break;
  }
  case 'finePayment':{
@@ -174,11 +246,11 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   check(cycle?.status==='active'&&s.settings.distributionAccepted,'Activez le cycle et validez la répartition.','Activate the cycle and approve distribution.');const m=member(s,p.memberId);if(actor.role==='member')check(m.id===actor.id,'Vous pouvez uniquement demander votre propre prêt.','You can only request your own loan.',403);else permitted(actor,[...finance,'investment_director']);
   check(!s.loans.some(l=>l.memberId===m.id&&['active','pending'].includes(l.status)),'Un prêt est déjà en cours.','A loan is already outstanding.');
   const due=cycle.sessions.filter(x=>x.type==='age'&&x.date>day&&x.status==='planned').sort((a,b)=>a.date.localeCompare(b.date))[0]?.date;check(due,'Aucune prochaine AGE dans ce cycle.','No next AGE in this cycle.');const principal=cents(p.amount); // Preparation does not approve or reserve money. Final officers recheck the chosen amount before disbursement.
-  s.loans.push({cycleId:cycle.id,id:uid(),memberId:m.id,principal,interest:0,interestMode:'withheld',withheldInterest:Math.round(principal*.05),netDisbursed:principal-Math.round(principal*.05),due,paid:0,status:'pending',createdBy:actor.id,createdAt:now,weights:[],distributed:false,security:text(p.security,500)});break;
+  s.loans.push({cycleId:cycle.id,id:uid(),memberId:m.id,principal,interest:0,interestMode:'withheld',withheldInterest:withheldFee(principal),netDisbursed:principal-withheldFee(principal),due,paid:0,status:'pending',createdBy:actor.id,createdAt:now,weights:[],distributed:false,security:text(p.security,500)});break;
  }
  case 'approveLoan':{
   permitted(actor,['financial_secretary','investment_director']);const l=s.loans.find(l=>l.id===p.id);check(l&&l.status==='pending','Demande de prêt introuvable.','Loan request not found.');check(l.createdBy!==actor.id&&l.memberId!==actor.id,'Une autre personne du bureau doit approuver ce prêt.','Another committee officer must approve this loan.');check(l.due>day,'L’échéance est dépassée.','The due date has passed.');check(p.present===true,'La présence de l’emprunteur est obligatoire.','Borrower must be present.');
-  const finalAmount=cents(p.amount);check(finalAmount<=l.principal,'Le montant accordé ne peut dépasser la demande du membre.','The approved amount cannot exceed the member request.');l.requestedPrincipal=l.principal;l.principal=finalAmount;l.interest=0;l.interestMode='withheld';l.withheldInterest=Math.round(finalAmount*.05);l.netDisbursed=finalAmount-l.withheldInterest;l.approvedAt=now;
+  const finalAmount=cents(p.amount);check(finalAmount<=l.principal,'Le montant accordé ne peut dépasser la demande du membre.','The approved amount cannot exceed the member request.');l.requestedPrincipal=l.principal;l.principal=finalAmount;l.interest=0;l.interestMode='withheld';l.withheldInterest=withheldFee(finalAmount);l.netDisbursed=finalAmount-l.withheldInterest;l.approvedAt=now;
   requireCredit(s,l.memberId,l.principal,now,l.id);check(member(s,l.memberId).docs,'Garanties documentées requises.','Documented security required.');
   l.weights=s.members.map(m=>({id:m.id,amount:goldHolding(s,m.id,day)??0})).filter(w=>w.amount>0);check(l.weights.length,'Aucun capital GOLD.','No GOLD capital.');l.status='active';l.approvedBy=actor.id;
   entry(s,actor,now,{memberId:l.memberId,amount:-l.netDisbursed!,kind:'loan_disbursement',account:'gold',loanId:l.id,memo:'Net remis après retenue de 5 % / Net disbursement after 5% withholding'});
@@ -200,7 +272,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   check(due,'Programmez la prochaine AGE avant la reconduction.','Schedule the next AGE before renewal.');check(['principal','total'].includes(p.basis),'Choisissez la base de reconduction.','Choose renewal basis.');
   const principalLeft=l.principal-Math.floor(l.paid*l.principal/(l.principal+l.interest)),interestLeft=outstanding(l)-principalLeft;
   const principal=p.basis==='total'?outstanding(l):principalLeft,carry=p.basis==='total'?0:interestLeft;check(principal>0,'Aucun principal à reconduire.','No principal to renew.');
-  l.renewal={status:'pending',requestedBy:actor.id,at:now,paid:l.paid,due,principal,carry,newInterest:Math.round(principal*.05),basis:p.basis,reference:text(p.reference,500)};break;
+  l.renewal={status:'pending',requestedBy:actor.id,at:now,paid:l.paid,due,principal,carry,newInterest:withheldFee(principal),basis:p.basis,reference:text(p.reference,500)};break;
  }
  case 'approveRenewal':{
   permitted(actor,['financial_secretary','investment_director']);const l=s.loans.find(l=>l.id===p.id),r=l?.renewal;
@@ -216,7 +288,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'cancelRenewal':{const l=s.loans.find(l=>l.id===p.id);check(l?.renewal?.status==='pending','Demande absente.','Request missing.');check(actor.id===l.renewal.requestedBy||['financial_secretary','investment_director'].includes(actor.role),'Accès refusé.','Access denied.',403);l.renewal.status='rejected';break;}
  case 'proposeExpense':{
   permitted(actor,finance);if(p.sessionId)check(cycle?.sessions.some(x=>x.id===p.sessionId&&x.status==='planned'&&x.date<=day),'Séance ouverte échue requise.','An open meeting whose date has been reached is required.');const kind=text(p.kind,30),amount=cents(p.amount);check(['expense','social','payout','savings_withdrawal'].includes(kind),'Type de sortie invalide.','Invalid disbursement type.');let account='association',m=p.memberId?member(s,p.memberId):undefined;
-  if(kind==='social'){check(m,'Membre requis.','Member required.');const category=SOCIAL.find(x=>x[0]===p.category);check(category&&amount<=category[1]*100,'Montant d’aide supérieur au barème.','Assistance exceeds the policy limit.');check(m.completedCycles>=1&&balance(s,'membership_paid',m.id)>=50000&&s.entries.filter(e=>e.kind==='death'&&e.memberId===m.id).reduce((a,e)=>a+e.amount,0)>=60000,'Conditions d’assistance non remplies : un cycle, adhésion et fonds décès complets.','Eligibility requires one completed cycle and paid membership/death funds.');
+  if(kind==='social'){check(m,'Membre requis.','Member required.');const category=SOCIAL.find(x=>x[0]===p.category);check(category&&amount<=category[1]*100,'Montant d’aide supérieur au barème.','Assistance exceeds the policy limit.');check(m.completedCycles>=1&&balance(s,'membership_paid',m.id)>=CHARTER.membership&&s.entries.filter(e=>e.kind==='death'&&e.memberId===m.id).reduce((a,e)=>a+e.amount,0)>=CHARTER.death,'Conditions d’assistance non remplies : un cycle, adhésion et fonds décès complets.','Eligibility requires one completed cycle and paid membership/death funds.');
    if(['marriage','spouse'].includes(p.category))check(!s.proposals.some(x=>x.memberId===m!.id&&x.category===p.category&&x.status!=='rejected'),'Aide unique déjà demandée.','One-time assistance already requested.');
    if(p.category==='hospital'){check(Number(p.nights)>=3,'Trois nuits d’hospitalisation minimum.','At least three hospital nights required.');const recent=s.cycles.slice(-2).map(c=>c.id);check(!s.entries.some(e=>e.memberId===m!.id&&e.kind==='social'&&e.memo.startsWith('hospital:')&&recent.includes(e.cycleId)),'Hospitalisation déjà aidée sur les deux derniers cycles.','Hospital assistance already granted in the last two cycles.');}
    check(p.proof===true,'Confirmez la vérification des pièces justificatives.','Confirm supporting documents were verified.');account='death';
@@ -228,18 +300,24 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   check(balance(s,account)>=amount,'Solde de caisse insuffisant.','Insufficient fund balance.');s.proposals.push({id:uid(),memberId:m?.id||'',amount,account,kind,memo:text(p.memo,500),createdBy:actor.id,status:'pending',createdAt:now,sessionId:p.sessionId||undefined,category:p.category});break;
  }
  case 'approveExpense':{
-  permitted(actor,finance);const q=s.proposals.find(x=>x.id===p.id);check(q&&q.status==='pending','Demande introuvable.','Request not found.');check(q.createdBy!==actor.id&&q.memberId!==actor.id,'Approbation indépendante requise.','Independent approval required.');check(balance(s,q.account)>=q.amount,'Solde insuffisant.','Insufficient balance.');if(q.kind==='savings_withdrawal')check(balance(s,'savings',q.memberId)>=q.amount,'Solde individuel insuffisant.','Insufficient individual balance.');if(q.sessionId)check(cycle?.sessions.find(x=>x.id===q.sessionId)?.status==='planned','Séance clôturée.','Meeting is closed.');if(q.kind==='payout'){const meeting=cycle?.sessions.find(x=>x.id===q.sessionId);check(cycle&&meeting&&q.amount===payoutAmount(cycle.amount,meeting.beneficiaries.filter(b=>b.memberId===q.memberId).reduce((a,b)=>a+b.weight,0)),'Montant obsolète : rejetez cette demande et préparez le versement sur 20 cotisations.','Outdated amount: reject this proposal and prepare the payout using 20 contributions.');check(cycle&&cycleParticipants(s,cycle).every(m=>paidContribution(s,q.sessionId!,m.id)===cycle.amount*m.shares),'Collecte incomplète depuis la préparation.','Collection is incomplete since preparation.');check(member(s,q.memberId).docs,'Garanties manquantes.','Documents missing.');}q.status='approved';entry(s,actor,now,{memberId:q.memberId||undefined,amount:-q.amount,kind:q.kind,account:q.account,memo:(q.category?q.category+': ':'')+q.memo,relatedId:q.id,sessionId:q.sessionId});
+  permitted(actor,finance);const q=s.proposals.find(x=>x.id===p.id);check(q&&q.status==='pending','Demande introuvable.','Request not found.');check(q.createdBy!==actor.id&&q.memberId!==actor.id,'Approbation indépendante requise.','Independent approval required.');check(balance(s,q.account)>=q.amount,'Solde insuffisant.','Insufficient balance.');if(q.kind==='savings_withdrawal')check(balance(s,'savings',q.memberId)>=q.amount,'Solde individuel insuffisant.','Insufficient individual balance.');if(q.sessionId)check(cycle?.sessions.find(x=>x.id===q.sessionId)?.status==='planned','Séance clôturée.','Meeting is closed.');if(q.kind==='payout'){const meeting=cycle?.sessions.find(x=>x.id===q.sessionId);check(cycle&&meeting&&q.amount===payoutAmount(cycle.amount,meeting.beneficiaries.filter(b=>b.memberId===q.memberId).reduce((a,b)=>a+b.weight,0)),'Montant obsolète : rejetez cette demande et préparez le versement sur 20 cotisations.','Outdated amount: reject this proposal and prepare the payout using 20 contributions.');check(cycle&&cycleParticipants(s,cycle).every(m=>paidContribution(s,q.sessionId!,m.id)===cycle.amount*m.shares),'Collecte incomplète depuis la préparation.','Collection is incomplete since preparation.');check(member(s,q.memberId).docs,'Garanties manquantes.','Documents missing.');}if(q.sessionId)check(cycle?.status==='active','Activez le cycle avant cette opération.','Activate the cycle before this operation.');q.status='approved';entry(s,actor,now,{memberId:q.memberId||undefined,amount:-q.amount,kind:q.kind,account:q.account,memo:(q.category?q.category+': ':'')+q.memo,relatedId:q.id,sessionId:q.sessionId});
   if(q.kind==='social'){const ms=cycleParticipants(s,cycle);const parts=allocate(q.amount,ms.map(m=>({id:m.id,amount:1})));s.notices.push({id:uid(),to:ms.map(m=>m.id),subject:'Reconstitution du fonds / Fund replenishment',body:`Aide / Assistance: ${(q.amount/100).toFixed(2)} USD. Échéance / Due: ${monthAdd(day,2)}. Quote-part / Share: ${(Math.min(...parts.map(p=>p.amount))/100).toFixed(2)}–${(Math.max(...parts.map(p=>p.amount))/100).toFixed(2)} USD.`,channel:'inapp',status:'published',at:now,scheduledFor:day,readBy:[]});}break;
  }
  case 'reject':{permitted(actor,[...finance,'investment_director']);const q=s.proposals.find(q=>q.id===p.id)||s.loans.find(l=>l.id===p.id);check(q&&q.status==='pending','Demande introuvable.','Request not found.');check(actor.role!=='investment_director'||s.loans.some(l=>l.id===q.id),'Seules les décisions de prêt sont autorisées.','Only loan decisions are permitted.',403);text(p.reason,500);q.status='rejected';break;}
  case 'closeSession':{
   permitted(actor,finance);const x=cycle?.sessions.find(x=>x.id===p.id);check(cycle&&x&&x.status==='planned','Séance absente ou déjà clôturée.','Meeting missing or already closed.');check(x.date<=day,'Impossible de clôturer une séance future.','Cannot close a future meeting.');check(!s.proposals.some(q=>q.sessionId===x.id&&q.status==='pending'),'Traitez les versements en attente.','Process pending payouts first.');const ms=byTurn(cycle,cycleParticipants(s,cycle));check(ms.every(m=>x.attendance[m.id]&&x.attendance[m.id].status!=='pending'&&(!x.attendance[m.id].calls||x.attendance[m.id].calls?.confirmed)),'Pointez tous les membres avant la clôture.','Record attendance for all members first.');
   if(x.type==='age'){check(!s.loans.some(l=>l.status==='active'&&l.due<=x.date),'Traitez les prêts échus : remboursement ou reconduction approuvée.','Resolve due loans: repayment or approved renewal.');if(!(s.goldSettlements||[]).some(v=>v.sessionId===x.id))settleGoldPeriod(s,actor,x.id,'Clôture AGE / AGE closing',now);}
-  if(x.type==='age')for(const m of ms){const a=x.attendance[m.id];if(['absent','late'].includes(a.status)){const reason=a.status==='absent'?'age_absence':'age_late';if(!s.fines.some(f=>f.sessionId===x.id&&f.memberId===m.id&&f.reason===reason))addFine(s,m,x.id,reason,a.status==='absent'?5000:2000,day);}}
+  if(x.type==='age')for(const m of ms){const a=x.attendance[m.id];if(['absent','late'].includes(a.status)){const reason=a.status==='absent'?'age_absence':'age_late';if(!s.fines.some(f=>f.sessionId===x.id&&f.memberId===m.id&&f.reason===reason))addFine(s,m,x.id,reason,a.status==='absent'?CHARTER.absence:CHARTER.late,day);}}
   const entries=s.entries.filter(e=>e.sessionId===x.id&&e.account!=='membership_paid');x.report={id:uid(),closedAt:now,closedBy:actor.name,date:x.date,type:x.type,notes:x.notes,decisions:structuredClone(x.decisions||[]),attendance:structuredClone(x.attendance),entries:structuredClone(entries),fines:structuredClone(s.fines.filter(f=>f.sessionId===x.id)),totalIn:entries.filter(e=>e.amount>0&&e.account!=='membership_paid').reduce((a,e)=>a+e.amount,0),totalOut:-entries.filter(e=>e.amount<0&&e.account!=='membership_paid').reduce((a,e)=>a+e.amount,0),members:ms.map(m=>({id:m.id,name:m.name})),goldSettlement:x.type==='age'?structuredClone(s.goldSettlements?.find(v=>v.sessionId===x.id)):undefined,unpaid:x.type==='ordinary'?ms.map(m=>({id:m.id,amount:cycle.amount*(cycle.participants?.find(p=>p.memberId===m.id)?.shares??m.shares)-paidContribution(s,x.id,m.id)})).filter(v=>v.amount>0):ms.map(m=>({id:m.id,amount:Math.max(0,s.settings.goldPerAge-s.entries.filter(e=>e.memberId===m.id&&e.kind==='gold'&&(e.sessionId===x.id||e.obligationSessionId===x.id)).reduce((a,e)=>a+e.amount,0))})).filter(v=>v.amount>0)};Object.assign(x.report,meetingSnapshot(s,cycle,x));x.status='closed';if(cycle.drawn&&!cycle.callOrder&&orderLocked(cycle))cycle.callOrder=turns(cycle);break;
  }
  case 'closeCycle':{
-  permitted(actor,['president']);check(cycle&&cycle.sessions.every(x=>x.status==='closed'),'Toutes les séances doivent être clôturées.','All meetings must be closed.');check(!s.loans.some(l=>['pending','active'].includes(l.status))&&!s.proposals.some(q=>q.status==='pending'),'Soldez les prêts et demandes en cours.','Settle all loans and pending requests.');check(balance(s,'tontine')===0,'Le fonds tontine doit être soldé.','Tontine fund must be settled.');cycle.status='closed';cycleParticipants(s,cycle).forEach(m=>{s.members.find(x=>x.id===m.id)!.completedCycles++;});s.archiveIndex.push({id:cycle.id,name:cycle.name,at:now});break;
+  permitted(actor,['president']);check(cycle&&cycle.status==='active','Cycle actif requis.','Active cycle required.');
+  const flags=closingChecks(s,cycle);
+  check(!flags.meetings,'Toutes les séances doivent être clôturées.','All meetings must be closed.');
+  check(!flags.loans&&!flags.proposals,'Soldez les prêts et demandes en cours.','Settle all loans and pending requests.');
+  check(!flags.payments,'Rapprochez les paiements en attente ou contestés.','Reconcile pending or disputed payments.');
+  check(!flags.balance,'Le fonds tontine doit être soldé.','Tontine fund must be settled.');
+  cycle.status='closed';cycleParticipants(s,cycle).forEach(m=>{s.members.find(x=>x.id===m.id)!.completedCycles++;});s.archiveIndex.push({id:cycle.id,name:cycle.name,at:now});break;
  }
  case 'message':{
   permitted(actor,office);check(['inapp','email'].includes(p.channel),'Canal invalide.','Invalid channel.');const to=p.to==='all'?s.members.filter(m=>m.active).map(m=>m.id):p.to;check(Array.isArray(to)&&to.length>0&&to.length<=250&&new Set(to).size===to.length,'Destinataires invalides.','Invalid recipients.');to.forEach(id=>member(s,id));
@@ -248,12 +326,13 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'readNotice':{const n=s.notices.find(n=>n.id===p.id);check(n&&n.to.includes(actor.id)&&(['published','sent'].includes(n.status)||n.channel==='inapp'&&n.status==='queued')&&n.scheduledFor<=day,'Message indisponible.','Message unavailable.',403);if(!n.readBy.includes(actor.id))n.readBy.push(actor.id);break;}
  default:throw new RuleError('Action inconnue / Unknown action');
  }
- s.audit.push({id:uid(),at:now,actor:actor.id,action,detail:JSON.stringify(p,(_k,v)=>typeof v==='string'?v.slice(0,1000):v).slice(0,4000)});return s;
+ const details=JSON.stringify(p,(_k,v)=>typeof v==='string'?v.slice(0,1000):v);
+ s.audit.push({id:uid(),at:now,actor:actor.id,action,detail:details.length<=4000?details:JSON.stringify({name:String(p.name||'').slice(0,80),start:p.start,end:p.end,amount:p.amount,participants:p.participants?.length,reference:String(p.reference||'').slice(0,500),recordId:s.cyclePlan?.id,summary:true})});return s;
 }
 export function visibleState(s:State,actor:Member):State{
  const day=businessDay(new Date().toISOString(),s.settings.timezone);s=structuredClone(s);for(const n of s.notices)if(n.channel==='inapp'&&n.status==='queued'&&n.scheduledFor<=day)n.status='published';
- if(actor.role!=='president')s.adminAccessRequests=(s.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);if(['president','treasurer','auditor','financial_secretary','investment_director'].includes(actor.role))return s;
- const copy:State=structuredClone(s);copy.goldBases=(copy.goldBases||[]).filter(b=>b.memberId===actor.id);copy.goldSettlements=[];copy.sourceCorrections=(copy.sourceCorrections||[]).filter(v=>v.memberId===actor.id);copy.adminAccessRequests=(copy.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);copy.audit=[];copy.processed=[];copy.admissions=[];copy.sourceReviews={};copy.creditVerifications=(copy.creditVerifications||[]).filter(v=>v.memberId===actor.id);copy.loanIntentions=(copy.loanIntentions||[]).filter(v=>v.memberId===actor.id).map(i=>({...i,assessment:{...i.assessment,fundLimit:null}}));copy.sourcePayouts=(copy.sourcePayouts||[]).filter(p=>p.memberId===actor.id);copy.payments=(copy.payments||[]).filter(p=>p.memberId===actor.id);
+ if(!['president','treasurer','financial_secretary','secretary'].includes(actor.role))delete s.cyclePlan;if(actor.role!=='president')s.adminAccessRequests=(s.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);if(['president','treasurer','auditor','financial_secretary','investment_director'].includes(actor.role))return s;
+ const copy:State=structuredClone(s);if(actor.role!=='secretary')delete copy.cyclePlan;copy.goldBases=(copy.goldBases||[]).filter(b=>b.memberId===actor.id);copy.goldSettlements=[];copy.sourceCorrections=(copy.sourceCorrections||[]).filter(v=>v.memberId===actor.id);copy.adminAccessRequests=(copy.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);copy.audit=[];copy.processed=[];copy.admissions=actor.role==='secretary'?(copy.admissions||[]).filter(a=>a.status==='pending').map(a=>({...a,userId:''})):[];copy.sourceReviews={};copy.creditVerifications=(copy.creditVerifications||[]).filter(v=>v.memberId===actor.id);copy.loanIntentions=(copy.loanIntentions||[]).filter(v=>v.memberId===actor.id).map(i=>({...i,assessment:{...i.assessment,fundLimit:null}}));copy.sourcePayouts=(copy.sourcePayouts||[]).filter(p=>p.memberId===actor.id);copy.payments=(copy.payments||[]).filter(p=>p.memberId===actor.id);
  if(actor.role==='secretary'){copy.entries=[];copy.loans=[];copy.fines=[];copy.proposals=[];copy.cycles.forEach(c=>c.sessions.forEach(x=>{if(x.report)x.report=undefined;}));return copy;}
  if(actor.role==='censor'){copy.members=copy.members.map(m=>({...m,email:m.id===actor.id?m.email:'',sourceEmail:undefined,phone:m.id===actor.id?m.phone:undefined,userId:undefined,docs:false,consent:false}));copy.entries=[];copy.loans=[];copy.proposals=[];copy.notices=copy.notices.filter(n=>n.to.includes(actor.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=day);copy.cycles.forEach(c=>c.sessions.forEach(x=>{x.report=undefined;}));return copy;}
  copy.members=copy.members.filter(m=>m.id===actor.id);copy.entries=copy.entries.filter(e=>e.memberId===actor.id);copy.loans=copy.loans.filter(l=>l.memberId===actor.id).map(l=>({...l,weights:[]}));copy.fines=copy.fines.filter(f=>f.memberId===actor.id);copy.proposals=copy.proposals.filter(p=>p.memberId===actor.id);copy.notices=copy.notices.filter(n=>n.to.includes(actor.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=day).map(n=>({...n,to:[actor.id],readBy:n.readBy.filter(id=>id===actor.id)}));copy.cycles.forEach(c=>{c.callOrder=turns(c).filter(t=>t.memberId===actor.id);c.participants=c.participants?.filter(p=>p.memberId===actor.id);c.drawProof=undefined;c.sessions.forEach(x=>{x.notes='';x.decisions=[];x.report=undefined;x.attendance=Object.fromEntries(Object.entries(x.attendance).filter(([id])=>id===actor.id));x.beneficiaries=x.beneficiaries.filter(b=>b.memberId===actor.id);});});return copy;

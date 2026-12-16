@@ -1,4 +1,5 @@
 'use client';
+import {CHARTER} from '@/lib/charter';
 import React,{useEffect,useState,useRef} from 'react';
 import { CreditCard,ShieldCheck,ArrowUpRight,RefreshCw,Wallet,CheckCircle2,AlertCircle,Download } from 'lucide-react';
 import { Table,TableHeader,TableHead,TableRow,TableBody,TableCell } from '@/components/ui/table';
@@ -20,7 +21,7 @@ export default function PaymentPanel({lang,demo,actor,state,onUpdated,simulate,a
  useEffect(()=>{load();},[demo,state.payments]);
  useEffect(()=>{const first=cycle?.sessions.find(s=>s.status==='planned'&&s.type===(kind==='contribution'?'ordinary':'age'));if(['contribution','gold'].includes(kind))setSessionId(first?.id||'none');},[kind,cycle?.id]);
  useEffect(()=>{if(finance&&!cycleParticipants(state).some(m=>m.id===memberId))setMemberId(cycleParticipants(state)[0]?.id||actor?.id||'');},[cycle?.id]);
- useEffect(()=>{const m=cycleParticipants(state).find(m=>m.id===memberId);if(kind==='contribution'&&m&&cycle&&sessionId!=='none')setAmount(String(Math.max(0,cycle.amount*m.shares-paidContribution(state,sessionId,m.id))/100));else if(kind==='gold')setAmount(String(state.settings.goldPerAge/100));else if(kind==='membership')setAmount(String(Math.max(0,50000-balance(state,'membership_paid',memberId))/100));else if(['operating','bureau'].includes(kind))setAmount('30');},[kind,memberId,sessionId]);
+ useEffect(()=>{const m=cycleParticipants(state).find(m=>m.id===memberId);if(kind==='contribution'&&m&&cycle&&sessionId!=='none')setAmount(String(Math.max(0,cycle.amount*m.shares-paidContribution(state,sessionId,m.id))/100));else if(kind==='gold')setAmount(String(state.settings.goldPerAge/100));else if(kind==='membership')setAmount(String(Math.max(0,CHARTER.membership-balance(state,'membership_paid',memberId))/100));else if(['operating','bureau'].includes(kind))setAmount(String(CHARTER[kind==='bureau'?'bureau':'operating']/100));},[kind,memberId,sessionId]);
  useEffect(()=>{if(demo||!data||returnChecked.current)return;const id=new URLSearchParams(location.search).get('payment');if(id&&data.payments.some((p:Payment)=>p.id===id)){returnChecked.current=true;send({action:'reconcile',id});}},[!!data]);
  useEffect(()=>{setConfirmed(false);},[provider,kind,memberId,sessionId,amount]);
  async function create(e:React.FormEvent){e.preventDefault();if(!confirmed)return;let cents:number;try{cents=parseAmount(amount);}catch(e:any){setErr(e.message);return;}const payload={action:'create',memberId,kind,provider,description,fineId:fineId||undefined,sessionId:sessionId==='none'?undefined:sessionId,amount:cents};if(demo){if(simulate(payload)){setConfirmed(false);setAmount('0');}return;}const key=JSON.stringify(payload);if(pending.current?.key!==key)pending.current={key,id:uid()};const d=await send({...payload,id:pending.current.id});if(d?.payment.checkoutUrl)window.location.assign(d.payment.checkoutUrl);}

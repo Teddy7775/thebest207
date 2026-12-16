@@ -1,4 +1,5 @@
 'use client';
+import {withheldFee} from '@/lib/charter';
 import {MemberAgenda} from './member-space';
 import React,{useEffect,useState} from 'react';
 import { ArrowRight,ShieldCheck,Landmark,TrendingUp,Mail,FileText,Search,Info,Send,CheckCircle2 } from 'lucide-react';
@@ -17,7 +18,7 @@ export default function MemberPortal({state,actor,lang,demo,bureau=false,initial
   fetch('/api/credit?id='+encodeURIComponent(m.id),{cache:'no-store'}).then(async r=>{const v:any=await r.json();if(!r.ok)throw Error(v.error);if(!cancel)setD(v);}).catch(e=>{if(!cancel)setError(e.message);});return()=>{cancel=true;};
  },[m?.id,state,demo]);
  const a:CreditAssessment|undefined=d?.assessment,intents:LoanIntention[]=d?.intentions||[],notifications=state.notices.filter(n=>n.to.includes(actor?.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=today()).slice().reverse();
- const principal=Math.round(Number(amount||0)*100),withheld=Math.round(principal*5/100);
+ const principal=Math.round(Number(amount||0)*100),withheld=withheldFee(principal);
  const moneyInput=(f:FormData,k:string)=>Math.round(Number(f.get(k))*100);
  async function submit(e:React.FormEvent<HTMLFormElement>,action:string,extract:(f:FormData)=>any){e.preventDefault();if(busy)return;const form=e.currentTarget,p=extract(new FormData(form));setBusy(true);try{if(await act(action,p)&&action==='loanIntention')form.reset();}finally{setBusy(false);}}
  function field(name:string,label:string,value?:number,help?:string){return <label className="form-field" key={name}><span>{label} (USD)</span><input name={name} type="number" required min="0" max="1000000" step="0.01" defaultValue={value==null?'':value/100}/>{help&&<small>{help}</small>}</label>;}

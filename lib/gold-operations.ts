@@ -1,3 +1,4 @@
+import {goldPool} from './charter.ts';
 import {activeCycle,allocate,balance,businessDay,dateAdd,check,cycleParticipants,text,uid,type State,type Member,type Entry} from './domain.ts';
 export type GoldBasis={id:string;memberId:string;amount:number;asOf:string;at:string;by:string;reference:string;entryIds:string[]};
 export type GoldSettlement={id:string;cycleId:string;sessionId:string;date:string;at:string;by:string;reference:string;receiptIds:string[];interest:number;pool:number;fee:number;capital:number;deployed:number;weights:{id:string;amount:number}[];allocations:{id:string;amount:number}[]};
@@ -11,7 +12,7 @@ export function goldPeriodPreview(s:State,sessionId:string){
  const c=activeCycle(s),x=c?.sessions.find(x=>x.id===sessionId&&x.type==='age');check(c&&x,'AGE requise.','AGE required.');
  const used=new Set((s.goldSettlements||[]).flatMap(v=>v.receiptIds));const legacy=new Set(s.loans.filter(l=>l.distributed).map(l=>l.id));
  const receipts=s.entries.filter(e=>e.kind==='loan_interest'&&e.account==='interest_pending'&&e.amount>0&&e.date<=x.date&&!used.has(e.id)&&!legacy.has(e.loanId||''));
- const interest=receipts.reduce((n,e)=>n+e.amount,0),pool=Math.round(interest*4/5),fee=interest-pool;
+ const interest=receipts.reduce((n,e)=>n+e.amount,0),pool=goldPool(interest),fee=interest-pool;
  const holdings=s.members.map(m=>({id:m.id,amount:goldHolding(s,m.id,dateAdd(x.date,-1))}));const missing=interest?holdings.filter(w=>w.amount===null||w.amount<0).map(w=>w.id):[];
  const weights=holdings.filter(w=>w.amount!==null&&w.amount>0).map(w=>({id:w.id,amount:w.amount!})),capital=weights.reduce((a,w)=>a+w.amount,0);
  const deployed=s.loans.filter(l=>l.due===x.date&&l.approvedAt).reduce((n,l)=>n+l.principal,0);

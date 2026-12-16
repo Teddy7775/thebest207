@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 12.
+Code source de l’application communautaire, exporté à partir de la version 13.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,15 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 13
+
+Le centre de commande est la page d’accueil du bureau. Il regroupe le calendrier, les tâches, le suivi des engagements et les contrôles de clôture. Les membres conservent leur portail individuel.
+
+1. Préparer le cycle suivant, vérifier les participants, les parts et les groupes. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
+2. Clôturer les séances et rapprocher les opérations du cycle précédent. La présidence peut alors archiver ce cycle.
+3. La présidence ouvre la dernière préparation enregistrée et approuve les règles. Toute correction du cycle provisoire impose une nouvelle validation.
+4. Effectuer le tirage à partir de l’AGE d’ouverture. Les pages lisent le même registre et la même grille de montants. Les simulations et les prévisions ne créent pas de recettes.
 
 ## Version 12
 

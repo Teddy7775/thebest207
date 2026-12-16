@@ -12,7 +12,7 @@ export function meetingSnapshot(s:State,c:Cycle,x:Session){const entries=s.entri
 export function applyMeetingBatch(original:State,actorId:string,p:any,now:string):State{
  const c=activeCycle(original),x=c?.sessions.find(x=>x.id===p.sessionId),actor=original.members.find(m=>m.id===actorId&&m.active);
  check(actor&&['president','treasurer','financial_secretary','secretary','censor'].includes(actor.role),'Accès bureau requis.','Committee access required.',403);
- check(x&&x.status==='planned'&&x.date<=businessDay(now,original.settings.timezone),'Sélectionnez une séance ouverte dont la date est atteinte.','Choose an open meeting whose date has been reached.');
+ check(c?.status==='active'&&x&&x.status==='planned'&&x.date<=businessDay(now,original.settings.timezone),'Sélectionnez une séance ouverte dont la date est atteinte.','Choose an open meeting whose date has been reached.');
  check(Array.isArray(p.rows)&&p.rows.length>0&&p.rows.length<=250&&new Set(p.rows.map((r:any)=>r.memberId)).size===p.rows.length,'Lignes invalides ou dupliquées.','Invalid or duplicate rows.');
  let s=original;const roster=new Set(cycleParticipants(original,c).map(m=>m.id));
  for(const row of p.rows){check(roster.has(row.memberId),'Membre non inscrit au cycle.','Member not enrolled in cycle.');check(Array.isArray(row.payments)&&row.payments.length<=11,'Versements invalides.','Invalid payments.');check(new Set(row.payments.map((v:any)=>v.kind)).size===row.payments.length,'Colonne dupliquée.','Duplicate column.');check(row.attendance||row.payments.length,'Ligne vide.','Empty row.');
