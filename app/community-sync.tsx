@@ -35,7 +35,8 @@ export function useCommunitySync(o:Options){
     if(r.status===401){now.expire();return;}
     if(!r.ok)throw Error();
     if(data.unchanged){setStatus('idle');return;}
-    const result=data.actor?syncDecision({version:now.version,id:now.actor.id,role:now.actor.role,day:day.current,dirty:now.dirty||draft.current,busy:now.busy},
+    const updatedSource=!!stamp.current&&!!data.stamp&&data.stamp!==stamp.current;
+    const result=data.actor?syncDecision({version:now.version,id:now.actor.id,role:now.actor.role,day:updatedSource?'':day.current,dirty:now.dirty||draft.current,busy:now.busy},
       {version:data.version,id:data.actor.id,role:data.actor.role,day:data.day}):'reset';
     if(result==='hold'&&!force){setStatus('hold');return;}
     if(result!=='ignore'||(force&&data.version===now.version)){

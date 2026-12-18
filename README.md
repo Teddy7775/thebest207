@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 18.
+Code source de l’application communautaire, exporté à partir de la version 19.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,10 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 19 · Report de séance
+
+Les feuilles des responsables financiers recalculent le report à partir des lignes de tontine du classeur contrôlé, puis ajoutent uniquement les opérations confirmées après la date de reprise. Une divergence avec le journal local reste visible. La consultation conserve les rapports d’origine et ne libère aucun fonds. Les tests utilisent exclusivement des données fictives.
 
 ## Version 18 · Rapprochement du report antérieur
 

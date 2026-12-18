@@ -131,3 +131,39 @@ export function personalTontine(s:State,id:string,day:string){
 }
 export type PersonalTontine=ReturnType<typeof personalTontine>;
 export type MeetingTontine=ReturnType<typeof meetingTontine>;
+
+// Keep the official workbook history distinct from cash, and chain new
+// confirmed sessions onto its closing amount. Never sum the two histories.
+export function sheetLedger(s:State,c:Cycle){
+ const ref=c.sheetReference;
+ if(!ref)return {state:s,conflict:false};
+ const dates=new Map(ordinary(c).map(x=>[x.id,x.date]));
+ const prior:Entry[]=[],later:Entry[]=[];
+ for(const e of s.entries){
+  const date=dates.get(e.obligationSessionId||e.sessionId||'')||e.date;
+  if(e.cycleId===c.id&&e.account==='tontine'&&['contribution','payout'].includes(e.kind)&&date<=ref.through)prior.push(e);
+  else later.push(e);
+ }
+ const diff=new Map<string,number>();
+ function count(e:Entry,sign:number){
+  const date=dates.get(e.obligationSessionId||e.sessionId||'')||e.date;
+  const key=JSON.stringify([date,e.kind,e.memberId]);
+  diff.set(key,(diff.get(key)||0)+sign*e.amount);
+ }
+ for(const e of prior)count(e,-1);
+ for(const e of ref.rows)count(e,1);
+ const conflict=ref.rows.some(e=>!e.memberId)||[...diff.values()].some(n=>n!==0);
+ return {state:conflict?{...s,entries:[...ref.rows,...later]}:s,conflict};
+}
+export function sheetDetails(s:State,c:Cycle,x:Session){
+ const {state,conflict}=sheetLedger(s,c);
+ const daily=x.type==='ordinary'?meetingTontine(state,c,x):null;
+ const local=conflict&&daily?meetingTontine(s,c,x):null;
+ const historical=!!(daily&&c.sheetReference&&x.date<=c.sheetReference.through);
+ const entries=state.entries.filter(e=>e.sessionId===x.id&&e.account!=='membership_paid');
+ return {state,daily,local,historical,entries};
+}
+export function defaultSheet(c:Cycle|undefined){
+ const sessions=c?.sessions||[],through=c?.sheetReference?.through;
+ return sessions.find(x=>x.status==='planned'&&(!through||x.date>through))||sessions.find(x=>x.status==='planned')||sessions[0];
+}

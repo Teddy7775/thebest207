@@ -36,3 +36,34 @@ test('supplement: opening changes once, without releasing cash or overwriting lo
  const blocked=reconcileTontine(local,next);assert.ok(blocked.cycles[0].takeover.tontineReview);
  assert.deepEqual(blocked.entries,before.entries);
 });
+
+import {sheetState} from '../lib/sources/sheet-state.ts';
+import {defaultSheet,sheetDetails} from '../lib/tontine.ts';
+test('validated legacy cycle: carry workbook forward once, preserve approvals, notes, privacy and new receipts',()=>{
+ const archive=structuredClone(a);
+ const state=fixture(),cycle=state.cycles[0],source=cycle.takeover.source;
+ const [last,day]=cycle.sessions.filter(x=>x.type==='ordinary'&&x.status==='planned');
+ const prior=cycle.takeover.asOf,through=last.date;
+ cycle.takeover.validated=true;cycle.status='active';last.notes='Keep';
+ last.report={tontine:{opening:1,remaining:1}};
+ const first=state.members.find(m=>m.sourceKey&&cycle.participants.some(p=>p.memberId===m.id));
+ const line={source,sheet:'sample',date:through,memberKey:first.sourceKey,refs:['A1'],values:{}};
+ archive.records.push({...line,id:'sample-receipt',category:'tontine_receipt',amount:8100},{...line,id:'sample-payout',category:'payout',amount:5300});
+ const sum=category=>archive.records.reduce((n,r)=>n+(r.source===source&&r.category===category&&r.date<=through&&!r.values.requiresReview?r.amount:0),0);
+ archive.tontineUpdate={prior,through,source,collected:sum('tontine_receipt'),paid:sum('payout'),sha256:'example'};
+ archive.retrievedAt=through;
+ const closing=archive.tontineUpdate.collected-archive.tontineUpdate.paid;
+ state.entries.push({id:'new',kind:'contribution',account:'tontine',cycleId:cycle.id,memberId:first.id,amount:1700,date:day.date,sessionId:day.id});
+ const original=structuredClone(state);
+ const view=JSON.parse(JSON.stringify(sheetState(state,owner,archive))),c=view.cycles[0];
+ assert.equal(defaultSheet(c).id,day.id);
+ const old=sheetDetails(view,c,last),next=sheetDetails(view,c,day);
+ assert.equal(old.daily.remaining,closing);assert.equal(old.daily.opening,closing-2800);
+ assert.equal(next.daily.opening,closing);assert.equal(next.daily.remaining,closing+1700);
+ assert.equal(next.daily.collected,1700);assert.equal(next.daily.paid,0);assert.ok(next.local);
+ assert.equal(balance(view,'tontine'),balance(state,'tontine'));assert.deepEqual(original,state);
+ assert.equal(sheetState(state,first,archive).cycles[0].sheetReference,undefined);
+ assert.equal(visibleState(view,first).cycles[0].sheetReference,undefined);
+ archive.tontineUpdate.paid++;
+ assert.equal(sheetState(state,owner,archive).cycles[0].sheetReference,undefined);
+});

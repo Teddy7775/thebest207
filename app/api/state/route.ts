@@ -8,7 +8,7 @@ import {runtime, authenticated, readState, context, db, body, json, fail, saveSt
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
- const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today()])));
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today(),(await sourceArchive()).tontineUpdate?.sha256,'sheet-v2'])));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 function allowBootstrap(id:string){
@@ -20,7 +20,7 @@ export async function GET(req:Request){try{
   const row=await db().prepare('SELECT version FROM communities WHERE id = ?').bind('thebest237').first<{version:number}>();
   if(row&&hint===await stamp(user.userId,row.version))return json({unchanged:true});
  }
- const data=await readState();if(!data){if(runtime().THEBEST_SETUP_USER_ID!==user.userId)return json({configurationRequired:true,setupId:user.userId});return json({setupRequired:true,user:{name:user.displayName,email:user.email}});}const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json({...responseState(data.state,data.version,known),stamp:await stamp(user.userId,data.version),day:today()});}catch(e){return fail(e);}}
+ const data=await readState();if(!data){if(runtime().THEBEST_SETUP_USER_ID!==user.userId)return json({configurationRequired:true,setupId:user.userId});return json({setupRequired:true,user:{name:user.displayName,email:user.email}});}const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json({...await responseState(data.state,data.version,known),stamp:await stamp(user.userId,data.version),day:today()});}catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
  if(input.action==='initialize'){
@@ -29,10 +29,10 @@ export async function POST(req:Request){try{
   const archive=await sourceArchive();
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
   else s.members[0].memberCode='TB237-00001';
-  const result=await db().prepare('INSERT OR IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)').bind('thebest237',user.userId,await encodeState(s),0,new Date().toISOString()).run();check(result.meta.changes===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(responseState(s,0,s.members[0]));
+  const result=await db().prepare('INSERT OR IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)').bind('thebest237',user.userId,await encodeState(s),0,new Date().toISOString()).run();check(result.meta.changes===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(await responseState(s,0,s.members[0]));
  }
  const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
- if(ctx.state.processed.includes(input.requestId))return json(responseState(ctx.state,ctx.version,ctx.actor));
+ if(ctx.state.processed.includes(input.requestId))return json(await responseState(ctx.state,ctx.version,ctx.actor));
  check(input.version===ctx.version,'Les données ont changé. Rechargez avant de réessayer.','Data changed. Refresh before retrying.',409);
  let s;if(input.action==='importSources'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;
  s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
@@ -45,5 +45,5 @@ export async function POST(req:Request){try{
    db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',ctx.version)
   ]);check(res[1].meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
  }else await saveState(s,ctx.version);
- return json(responseState(s,ctx.version+1,linked));
+ return json(await responseState(s,ctx.version+1,linked));
  }catch(e){return fail(e);}}

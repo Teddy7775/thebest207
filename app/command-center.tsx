@@ -16,7 +16,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const president=role==='president',manage=['president','secretary','treasurer','financial_secretary'].includes(role),finance=['president','treasurer','financial_secretary'].includes(role),read=finance||['auditor','investment_director'].includes(role),secretary=role==='secretary';
  const planData=manage?s.cyclePlan:undefined;
  const sessions=[...(c?.sessions||[])].sort((a,b)=>a.date.localeCompare(b.date)),rounds=sessions.filter(x=>x.type==='ordinary'),ages=sessions.filter(x=>x.type==='age');
- const open=sessions.filter(x=>x.status==='planned'),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
+ const open=sessions.filter(x=>x.status==='planned'&&(!c?.sheetReference||x.type!=='ordinary'||x.date>c.sheetReference.through)),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
  const done=sessions.length-open.length,progress=sessions.length?Math.round(done*100/sessions.length):0;
  const locked=!!c&&(orderLocked(c)||day>=monthAdd(c.start,2)),review=c?turns(c).filter(v=>v.review):[];
  const checks=c&&read?closingChecks(s,c):null;
