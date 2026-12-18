@@ -17,3 +17,22 @@ test('G3 debt totals exclude collective duplicate; linked deposits use correct m
 test('suspicious source entries never initialize operational funds; holds keep import cash at zero',()=>{const s=fixture();const bad=a.records.filter(r=>r.source==='2026-2027'&&r.values.requiresReview);assert.equal(bad.length,2);assert.ok(bad.every(r=>!s.entries.some(e=>e.id==='import-'+r.id)));for(const k of ['gold','tontine','association','death','savings'])assert.equal(balance(s,k),0);assert.equal(s.loans.length,0);});
 test('refresh preserves prior reports and balances; conflicts and approved takeover prevent unsafe refresh',()=>{const old=structuredClone(a);old.retrievedAt='2026-09-19';let s=importSources(emptyState(),old,'owner');s.members.push(owner);s=incorporateCurrentCycle(s,old,'owner');const before=s.cycles[0].sessions.filter(x=>x.status==='closed').map(x=>JSON.stringify(x.report));const preview=sourceRefreshPreview(s,a,'owner');assert.equal(preview.blocked.length,0);assert.ok(preview.added.length>0);const next=refreshCurrentCycle(s,a,'owner');assert.equal(sourceRefreshPreview(next,a,'owner').available,false);assert.deepEqual(next.cycles[0].sessions.slice(0,before.length).map(x=>JSON.stringify(x.report)),before);for(const k of ['gold','tontine','association','death','savings'])assert.equal(balance(next,k),0);s.cycles[0].takeover.validated=true;assert.throws(()=>refreshCurrentCycle(s,a,'owner'));s.cycles[0].takeover.validated=false;s.entries.find(e=>e.relatedId?.startsWith('source-import:')).amount+=1;assert.throws(()=>refreshCurrentCycle(s,a,'owner'));});
 test('meeting decisions have responsible person, deadline, immutable closed minutes and member privacy',()=>{let s=fixture();const x=s.cycles[0].sessions.find(x=>x.status==='planned'),id=s.cycles[0].participants[0].memberId,p={sessionId:x.id,text:'Préparer le projet communautaire',ownerId:id,due:'2026-11-01',status:'open'};s=applyAction(s,'owner','meetingDecision',p);assert.equal(s.cycles[0].sessions.find(y=>y.id===x.id).decisions.length,1);assert.equal(visibleState(s,s.members.find(m=>m.id===id)).cycles[0].sessions.find(y=>y.id===x.id).decisions.length,0);s.cycles[0].sessions.find(y=>y.id===x.id).status='closed';assert.throws(()=>applyAction(s,'owner','meetingDecision',p));});
+
+import {reconcileTontine} from '../lib/sources/refresh.ts';
+import {meetingTontine} from '../lib/tontine.ts';
+test('supplement: opening changes once, without releasing cash or overwriting local work',()=>{
+ const before=fixture(),next=structuredClone(a),source=next.cycles[1].id;
+ const opening=s=>{const c=s.cycles[0];return meetingTontine(s,c,c.sessions.find(x=>x.status==='planned')).opening;};
+ const prior=a.retrievedAt,through=before.cycles[0].sessions.find(x=>x.status==='planned').date;
+ next.retrievedAt=through;
+ const r={source,sheet:'demo',date:through,memberKey:'sample0',refs:['A1'],values:{}};
+ next.records.push({...r,id:'demo-in',category:'tontine_receipt',amount:7300},{...r,id:'demo-out',category:'payout',amount:2500});
+ const sum=kind=>before.entries.reduce((n,e)=>n+(e.kind===kind?e.amount:0),0);
+ next.tontineUpdate={prior,through,source,collected:sum('contribution')+7300,paid:2500-sum('payout'),sha256:'example'};
+ const after=reconcileTontine(before,next);
+ assert.equal(opening(after),opening(before)+4800);assert.equal(balance(after,'tontine'),0);
+ assert.strictEqual(reconcileTontine(after,next),after);
+ const local=structuredClone(before);local.cycles[0].sessions.find(x=>x.status==='planned').notes='Local';
+ const blocked=reconcileTontine(local,next);assert.ok(blocked.cycles[0].takeover.tontineReview);
+ assert.deepEqual(blocked.entries,before.entries);
+});

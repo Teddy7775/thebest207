@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 17.
+Code source de l’application communautaire, exporté à partir de la version 18.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,10 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 18 · Rapprochement du report antérieur
+
+Le report est recalculé à partir des cotisations et des versements du cycle. Un complément de données de tontine peut mettre à jour des séances vierges après contrôle des totaux. Si la reprise est validée ou si des saisies risquent de se chevaucher, la feuille demande un rapprochement manuel. Le solde de reprise reste indisponible jusqu’à validation. Aucun complément réel n’est inclus dans cet export.
 
 ## Version 17 · Feuille de séance et relevé de tontine
 
