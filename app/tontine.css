@@ -1,0 +1,26 @@
+.tb-turn{min-width:0;max-width:100%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tb-turn .tb-title,.tb-row,.tb-roster,.tb-roster>*{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tb-title,.tb-row{justify-content:space-between}
+.tb-turn h2,.tb-turn h3{font-size:1.07rem;color:#133f35;margin:0;line-height:1.4}
+.tb-turn h3{font-size:.94rem;margin:16px 0 6px}
+.tb-turn small,.tb-turn p,.tb-row span{font-size:.84rem;line-height:1.55;color:#52655e}
+.tb-turn p{margin:8px 0 2px}
+.tb-roster{margin:14px 0;gap:8px}
+.tb-roster>*{padding:9px 13px;border:1px solid #d3e5df;border-radius:10px;background:#f6fbf9;color:#123c32;font-weight:600;font-size:.94rem;white-space:normal;text-align:left}
+.tb-roster button:hover{border-color:#007d65;background:#e9f7ef}
+.tb-roster span{color:#667971;font-size:.84rem}
+.tb-roster b{color:#00614e}
+.tb-turn .tb-review{color:#925014;font-size:.85rem}
+.tb-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.tb-figures.tb-day{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tb-figures>div{display:flex;flex-direction:column;gap:5px;padding:13px 15px;border-radius:12px;background:#f2f6f5;color:#123f35}
+.tb-figures span{font-size:.82rem}
+.tb-figures b{font-size:clamp(1rem,1.45vw,1.25rem);line-height:1.45}
+.tb-figures .tb-accent{background:#0a4b41;color:white}
+.tb-figures .tb-accent small{color:#ffe7ad}
+.tb-row,.tb-turn details{padding:10px 0;border-top:1px solid #dde7e4;font-size:.9rem}
+.tb-row b{margin-left:auto}
+.tb-turn summary{cursor:pointer;color:#176254;font-weight:600}
+@media(max-width:1080px){.tb-figures.tb-day{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.tb-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tb-figures:not(.tb-day) .tb-accent{grid-column:1/-1}.tb-figures>div{padding:11px}.tb-roster>*{width:100%}.tb-roster b{margin-left:auto}.tb-row span{order:3;width:100%}.tb-row{gap:4px}.tb-turn.panel{padding:15px}}
+@media print{.tb-turn{break-inside:avoid}.tb-figures .tb-accent,.tb-figures .tb-accent small{background:white;color:black}}

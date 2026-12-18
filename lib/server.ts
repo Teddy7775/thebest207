@@ -1,5 +1,6 @@
 import {signedMember} from './admissions';
 import {sourceArchive} from './sources/archive';
+import {alignImportedTurns} from './tontine';
 import {restoreCallOrder} from './beneficiary-order';
 import { sourceVersion } from '@/data/source-archive';
 import { env } from 'cloudflare:workers';
@@ -10,7 +11,7 @@ export function db(){if(!env.DB)throw new RuleError('Service de données indispo
 export function runtime(){return env as unknown as Record<string,string>;}
 export async function readState(){const row=await db().prepare('SELECT state,version,owner FROM communities WHERE id = ?').bind('thebest237').first<{state:string;version:number;owner:string}>();if(!row)return null;
  const state=await decodeState(row.state) as State;
- for(const c of state.cycles)if(c.takeover&&!c.callOrder)restoreCallOrder(state,c,await sourceArchive());
+ for(const c of state.cycles)if(c.takeover){if(!c.callOrder)restoreCallOrder(state,c,await sourceArchive());alignImportedTurns(c);}
  return {state,version:row.version,owner:row.owner};}
 export async function authenticated(){const user=await getChatGPTUser();check(user,'Connexion requise.','Sign in required.',401);return user;}
 export async function context(){const user=await authenticated(),data=await readState();check(data,'Initialisez votre communauté.','Initialize your community.',404);const actor=signedMember(data.state,user);check(actor,'Activez votre dossier via le portail d’inscription.','Activate your profile via the registration portal.',403);return {...data,actor,user};}

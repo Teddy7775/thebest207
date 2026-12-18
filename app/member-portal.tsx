@@ -1,5 +1,7 @@
 'use client';
 import {withheldFee} from '@/lib/charter';
+import {TontineCard} from './tontine-summary';
+import {personalTontine} from '@/lib/tontine';
 import {PersonalMarket} from './market-center';
 import {marketStatement} from '@/lib/gold-operations';
 import {MemberAgenda} from './member-space';
@@ -30,6 +32,7 @@ export default function MemberPortal({state,actor,lang,demo,bureau=false,initial
  {bureau&&<section className="panel padded no-print"><form className="source-toolbar" onSubmit={e=>{e.preventDefault();const found=state.members.find(m=>[m.memberCode?.toLowerCase(),m.name.toLowerCase()].includes(search.trim().toLowerCase()));if(found){setSelected(found.id);setError('');}else setError(t('Identifiant ou nom introuvable.','Identifier or name not found.'));}}><label className="form-field grow"><span>{t('Accéder à un dossier par identifiant','Find a profile by identifier')}</span><div className="search"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="TB237-00000" list="credit-members"/><datalist id="credit-members">{state.members.map(m=><option key={m.id} value={m.memberCode||m.name}>{m.name}</option>)}</datalist></div></label><button className="button primary">{t('Consulter','Open')}</button></form></section>}
  {error&&<div role="alert" className="notice error">{error}</div>}
  {m&&<section className="portal-hero"><div><span className="eyebrow">{t('DOSSIER PERSONNEL','PERSONAL PROFILE')}</span><h2>{m.name}</h2><div className="portal-identity"><span className="member-code">{m.memberCode||t('Compte de démonstration','Demonstration account')}</span><span>{t('Entrée','Joined')} : {m.joined||t('à confirmer','to confirm')}</span></div><p>{t('Votre identifiant retrouve votre dossier. Seul votre compte personnel et les responsables habilités peuvent y accéder.','Your identifier locates your profile. Only your personal account and authorized officers can access it.')}</p><button className="button light" onClick={()=>openProfile(m.memberCode||m.id)}><FileText size={17}/>{t('Ouvrir mon dossier complet','Open full profile')}<ArrowRight size={17}/></button></div><ShieldCheck size={68} strokeWidth={1.2}/></section>}
+ {m&&<TontineCard items={personalTontine(state,m.id,today())} lang={lang}/>}
  {m&&d?.market?.id===m.id&&<PersonalMarket data={d.market} reference={d.reference} lang={lang}/>}
  {own&&!bureau&&<MemberAgenda state={state} id={actor.id} lang={lang} go={go}/>}
  {!a&&!error&&<section className="panel padded">{t('Calcul de la situation…','Calculating status…')}</section>}

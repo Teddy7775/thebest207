@@ -3,6 +3,7 @@ import "./globals.css";
 import "./member-space.css";
 import "./command-center.css";
 import "./market.css";
+import "./tontine.css";
 
 export const metadata: Metadata = {
   title: "TheBest237 — Espace communautaire",

@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 16.
+Code source de l’application communautaire, exporté à partir de la version 17.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,13 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 17 · Feuille de séance et relevé de tontine
+
+- Les bénéficiaires proviennent du calendrier du cycle. Une personne peut recevoir au maximum une part par séance. Les fractions sont conservées.
+- Le reliquat cumulé additionne le report et les cotisations créditées, puis soustrait les versements enregistrés. Les demandes en attente restent distinctes. Une AGE ne donne pas lieu à un versement de tontine.
+- La seconde validation enregistre la date du paiement et le mode : espèces ou virement bancaire. Aucun virement bancaire n'est initié par cette saisie.
+- Les fiches affichent les cotisations, le prochain passage et les montants déjà reçus. Un mode absent dans les anciennes données reste non renseigné.
 
 ## Version 16 · Épargne & placements
 
