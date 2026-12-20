@@ -83,8 +83,8 @@ export default function CommandActions(props:Props){
      <p>{t('Permuter deux séances entières. Les demi-parts restent groupées. Le calendrier, l’appel, les fiches et les rappels en attente suivent les nouvelles dates.','Swap two whole meetings. Half shares stay together. Calendar, roll call, profiles and pending reminders follow the new dates.')}</p>
      <div className="decision-pair">{[left,right].map((v,i)=><label className="form-field" key={i}><span>{t('Séance ','Meeting ')+(i?'B':'A')}</span><select value={v} onChange={e=>(i?B:A)(e.target.value)}><option value="">{t('Choisir une séance','Choose meeting')}</option>{planned.map(x=><option key={x.id} disabled={x.id===(i?left:right)} value={x.id}>{date(x.date)} · {list(x)}</option>)}</select></label>)}</div>
      {a&&b&&<><div className="decision-pair">{[a,b].map(x=><div className="decision-impact" key={x.id}><b>{date(x.date)}</b><small>{list(x)}</small>→ {list(x===a?b:a)}</div>)}</div>
-     {!!impact?.shortfall&&<p role="alert">{t('Permutation bloquée : manque prévisionnel de ','Swap blocked: projected shortfall of ')}{fmt(impact.shortfall)} · {date(impact.date)}</p>}
-     {validate('swap',{a:a.id,b:b.id},!!impact?.shortfall)}</>}
+     {!!impact?.shortfall&&<p role="alert">{t('En validant, vous acceptez un report négatif estimé à ','Approval accepts a projected negative carry of ')}{fmt(impact.shortfall)} · {date(impact.date)}</p>}
+     {validate('swap',{a:a.id,b:b.id,acceptNegative:!!impact?.shortfall},false)}</>}
     </>}
    </>}
   </div>}

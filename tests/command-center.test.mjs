@@ -85,3 +85,20 @@ test('live pending, disputed or unreconciled payments block closure, simulations
   s.payments[0].test=true;assert.equal(closingChecks(s,c).payments,0);
  }
 });
+
+test('fractional shares reconcile over twenty meetings',()=>{
+ const participants=[.25,.6,.75].map((shares,i)=>({memberId:['a','b','s'][i],shares,groups:[1]}));
+ let s=act(fixture(),'p','saveCyclePlan',{...plan,participants});
+ s=act(s,'p','openCyclePlan',{confirm:true,planId:s.cyclePlan.id});
+ s=act(s,'p','acceptRules',{confirm:true});s=act(s,'p','draw');
+ const t=activeCycle(s).sessions.flatMap(x=>x.beneficiaries);
+ assert.deepEqual(t.map(x=>Math.round(x.weight*2000000)).sort((a,b)=>a-b),[500000,1200000,1500000]);
+});
+test('next cycle opening is the repayment date without a fourth AGE',async()=>{
+ const {nextDue}=await import('../lib/domain.ts');
+ const s=opened(),c=activeCycle(s);c.status='active';
+ assert.equal(nextDue(s,'2027-09-01'),null);
+ s.cyclePlan={...plan,start:'2028-01-01',ageDates:['2028-01-01','2028-04-01','2028-07-01']};
+ assert.equal(nextDue(s,'2027-09-01'),'2028-01-01');
+ assert.equal(c.sessions.filter(x=>x.type==='age').length,3);
+});

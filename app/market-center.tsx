@@ -51,7 +51,7 @@ export default function MarketCenter({state:s,actor,lang,demo,day,act,go,profile
   if(s.cycles.some(c=>c.takeover))fetch(demo?'/api/gold?mode=trial':'/api/gold',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json() as {references:MarketReference[]};if(active)setReferences(data.references);}).catch(()=>{if(active)setFailed(true);});
   return ()=>{active=false;};
  },[s,demo]);
- const cash=marketLiquidity(s),ages=cycle?.sessions.filter(x=>x.type==='age'&&x.status==='planned').sort((a,b)=>a.date.localeCompare(b.date))||[],next=ages.find(x=>x.date>date),grand=ages.some(x=>x.date===date);
+ const cash=marketLiquidity(s),ages=cycle?.sessions.filter(x=>x.type==='age'&&x.status==='planned').sort((a,b)=>a.date.localeCompare(b.date))||[],next=ages.find(x=>x.date>date)??(s.cyclePlan&&s.cyclePlan.start>date?{date:s.cyclePlan.start}:null),grand=ages.some(x=>x.date===date);
  const rows=s.members.map(m=>({...marketHolding(s,m.id,date),m,
    interest:s.entries.reduce((n,e)=>e.kind==='dividend'&&e.memberId===m.id&&e.date<=date?n+e.amount:n,0),
    debt:s.loans.filter(l=>l.memberId===m.id&&l.status==='active').reduce((n,l)=>n+outstanding(l),0)

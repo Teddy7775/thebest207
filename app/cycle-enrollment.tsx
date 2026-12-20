@@ -70,7 +70,7 @@ export default function CycleEnrollment({state:s,editing,day,lang,save,busy,canc
  <div className="cc-row"><label className="search"><Search size={16}/><input placeholder={t('Nom ou identifiant','Name or ID')} value={search} onChange={e=>query(e.target.value)}/></label><button className="text-button" onClick={()=>update(rows.map(x=>({...x,selected:true})))}>{t('Tous les actifs','All active')}</button></div>
  <div className="cc-roster">{filtered.map(m=><div key={m.memberId}>
  <label className="cc-person"><input type="checkbox" checked={m.selected} onChange={e=>change(m.memberId,{selected:e.target.checked})}/><span>{m.name}<small>{m.code}</small></span></label>
- <label>{t('Parts','Shares')}<input disabled={!m.selected} type="number" value={m.shares} step=".5" min=".5" max="20" onChange={e=>{const val=e.target.value,n=Math.ceil(Number(val));change(m.memberId,{shares:val,...(n>0&&n<=20?{groups:Array.from({length:n},(_,i)=>m.groups.split(',')[i]||6).join(',')}:{})});}}/></label>
+ <label>{t('Parts','Shares')}<input disabled={!m.selected} type="number" value={m.shares} step=".01" min=".01" max="20" onChange={e=>{const val=e.target.value,n=Math.ceil(Number(val));change(m.memberId,{shares:val,...(n>0&&n<=20?{groups:Array.from({length:n},(_,i)=>m.groups.split(',')[i]||6).join(',')}:{})});}}/></label>
  <label>{t('Groupes','Groups')}<input disabled={!m.selected} value={m.groups} maxLength={60} onChange={e=>change(m.memberId,{groups:e.target.value})}/></label>
  <small>{m.selected?fmt(Number(m.shares)*cents)+' × 20 = '+fmt(payoutAmount(cents,Number(m.shares))):'—'}</small>
  </div>)}</div>

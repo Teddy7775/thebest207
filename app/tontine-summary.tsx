@@ -47,9 +47,9 @@ export function DayTontine({data:d,lang,name,open,finance=true}:{data:MeetingTon
  <div><span>{t('Report antérieur','Carried forward')}</span><b>{money(d.opening)}</b></div>
  <div><span>{t('Cotisations de la séance','Meeting contributions')}</span><b>{money(d.collected)}</b></div>
  <div><span>{t('Versé aux bénéficiaires','Paid to beneficiaries')}</span><b>{money(d.paid)}</b></div>
- <div className="tb-accent"><span>{t('Reliquat tontine','Tontine balance')}</span><b>{money(d.remaining)}</b>{d.remaining<0&&<small>{t('Déficit à rapprocher','Shortfall to reconcile')}</small>}</div></div>
+ <div className="tb-accent"><span>{t('Reliquat tontine','Tontine balance')}</span><b>{money(d.remaining)}</b>{d.remaining<0&&<small>{t('Report négatif conservé','Negative balance carried forward')}</small>}</div></div>
  <p>{t('Solde du jour','Net for this meeting')} : <b>{money(d.net)}</b> · {t('Prévu, sans paiement correspondant','Scheduled without matching payment')} : <b>{money(d.pending)}</b></p>
- <small>{t('Reliquat du cycle = report + cotisations créditées − versements enregistrés. La caisse disponible peut différer si des fonds restent à rapprocher.','Cycle balance = carry + credited contributions − recorded payouts. Available cash may differ while funds await reconciliation.')}</small>
+ {d.pending>0&&<p>{t('Après les versements prévus, à collecte inchangée : ','After scheduled payouts, with no further collections: ')}<b>{money(d.remaining-d.pending)}</b></p>}<small>{t('Reliquat du cycle = report + cotisations créditées − versements enregistrés. La caisse disponible peut différer si des fonds restent à rapprocher.','Cycle balance = carry + credited contributions − recorded payouts. Available cash may differ while funds await reconciliation.')}</small>
  {!!d.payments.length&&<><h3>{t('Versements enregistrés','Recorded payouts')}</h3>{d.payments.map((p,i)=><div key={i} className="tb-row"><strong>{name(p.memberId||'')}</strong><span>{date(p.date)} · {paymentName(p.method,lang)}</span><b>{money(p.amount)}</b></div>)}</>}
  </>}
  </section>;

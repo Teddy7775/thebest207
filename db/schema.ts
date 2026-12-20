@@ -6,3 +6,10 @@ export const communities = sqliteTable('communities', {
 export const archives = sqliteTable('archives', {
  id: text('id').primaryKey(), cycle: text('cycle').notNull(), content: text('content').notNull(), createdAt: text('created_at').notNull(),
 });
+
+export const ledgerEntries = sqliteTable('ledger_entries', {
+ id:text('id').primaryKey(), cycle:text('cycle').notNull(), session:text('session'),
+ member:text('member'), kind:text('kind').notNull(), account:text('account').notNull(),
+ cents:integer('cents').notNull(), day:text('day').notNull(), revision:integer('revision').notNull(),
+ source:text('source'), data:text('data').notNull()
+});

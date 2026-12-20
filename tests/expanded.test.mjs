@@ -32,3 +32,22 @@ await test('provider configuration is disabled without credentials and purpose a
 await test('Stripe checkout adapter sends server amount and a stable idempotency key (mock provider)',async()=>{const original=globalThis.fetch;let request;globalThis.fetch=async(url,init)=>{request={url,init};return Response.json({id:'cs_test_mock',url:'https://checkout.stripe.com/c/pay/cs_test_mock'});};try{const p=paymentState(true).payments[0],r=await createCheckout(p,{STRIPE_SECRET_KEY:'sk_test_mock'},'https://example.test','TB237-00003');assert.equal(request.init.headers['Idempotency-Key'],p.id);assert.equal(request.init.body.get('line_items[0][price_data][unit_amount]'),'100000');assert.equal(r.providerId,'cs_test_mock');}finally{globalThis.fetch=original;}});
 await test('PayPal adapter verifies merchant, currency, amount and captures only an approved order (mock provider)',async()=>{const original=globalThis.fetch;const s=paymentState(true);s.payments[0].provider='paypal';s.payments[0].providerId='PPORDER';const p=s.payments[0],calls=[];globalThis.fetch=async(url,init)=>{calls.push(url);if(url.endsWith('/v1/oauth2/token'))return Response.json({access_token:'mock'});if(url.endsWith('/v2/checkout/orders/PPORDER'))return Response.json({status:'APPROVED',purchase_units:[{reference_id:p.id,custom_id:p.id,payee:{merchant_id:'M123'},amount:{currency_code:'USD',value:'1000.00'}}]});if(url.endsWith('/capture'))return Response.json({purchase_units:[{payments:{captures:[{id:'CAP1'}]}}]});return Response.json({id:'CAP1',status:'COMPLETED',amount:{currency_code:'USD',value:'1000.00'},seller_receivable_breakdown:{paypal_fee:{value:'30.00'}}});};try{const o=await observeProvider(p,{PAYPAL_CLIENT_ID:'id',PAYPAL_CLIENT_SECRET:'secret',PAYPAL_MERCHANT_ID:'M123'},true);assert.equal(o.paid,true);assert.equal(o.fee,3000);assert.equal(o.captureId,'CAP1');assert.equal(calls.filter(c=>c.endsWith('/capture')).length,1);}finally{globalThis.fetch=original;}});
 console.log(`${passed} expanded tests passed. Provider requests were mocked; no real payment was sent.`);
+
+await test('competing cash and electronic receipts are isolated until reconciled',()=>{
+ let s=paymentState();
+ const cash={kind:'contribution',memberId:'a',sessionId:'ord',method:'cash',denominationConfirmed:true,amount:100000,memo:'cash'};
+ assert.throws(()=>applyAction(s,'p','receipt',cash),/en ligne/);
+ s.entries.push({...cash,account:'tontine',cycleId:'c'});
+ for(let i=0;i<2;i++)s=observePayment(s,input.id,observation);
+ assert.equal(paidContribution(s,'ord','a'),100000);
+ assert.equal(s.entries.filter(e=>e.kind==='unallocated').length,1);
+ assert.equal(s.payments[0].unallocated,100000);
+ s=observePayment(s,input.id,{...observation,refunded:100000});
+ assert.equal(s.payments[0].unallocated,0);
+});
+await test('session distinguishes online receipts and pending bank funds',async()=>{
+ const {meetingSnapshot}=await import('../lib/meetings.ts');
+ const s=observePayment(paymentState(),input.id,observation);
+ const m=meetingSnapshot(s,s.cycles[0],s.cycles[0].sessions[1]);
+ assert.equal(m.totalIn,100000);assert.equal(m.inTransit,100000);
+});

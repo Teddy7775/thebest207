@@ -17,7 +17,7 @@ test('overpayment, negative and fractional cents rejected',()=>{const s=lent();f
 test('unauthorized member cannot register another member payment',()=>assert.throws(()=>act(funded(),'a','receipt',{memberId:'b',kind:'gold',amount:50000,memo:'not allowed'})));
 test('AGE cannot accept ordinary contribution',()=>assert.throws(()=>act(fixture(),'t','receipt',{memberId:'a',kind:'contribution',sessionId:'age',amount:100000,method:'cash',denominationConfirmed:true})));
 test('loan capital cannot be overdrawn at final approval',()=>{const s=act(funded(),'p','requestLoan',{memberId:'a',amount:2000000,security:'Verified'});assert.throws(()=>act(s,'t','approveLoan',{id:s.loans[0].id,present:true,amount:2000000}));});
-test('closed report is immutable; complete attendance required',()=>{let s=fixture();assert.throws(()=>act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z'));for(const m of s.members)s=act(s,'p','attendance',{sessionId:'age',memberId:m.id,status:m.id==='a'?'absent':'present',arrival:m.id==='a'?'':'20:00'});s=act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z');assert.equal(s.fines.length,1);assert.equal(s.fines[0].amount,5000);assert.ok(s.cycles[0].sessions[0].report);assert.throws(()=>act(s,'p','notes',{sessionId:'age',notes:'change'}));assert.throws(()=>act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z'));});
+test('closed report is immutable; complete attendance required',()=>{let s=fixture();assert.throws(()=>act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z'));for(const m of s.members)s=act(s,'p','ageRollCall',{sessionId:'age',memberId:m.id,confirmed:true,first:m.id==='a'?'absent':'present',second:m.id==='a'?'absent':'present',status:m.id==='a'?'absent':'present',arrival:m.id==='a'?'':'20:00'},'2026-09-19T22:00:00Z');s=act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z');assert.equal(s.fines.length,1);assert.equal(s.fines[0].amount,5000);assert.ok(s.cycles[0].sessions[0].report);assert.throws(()=>act(s,'p','notes',{sessionId:'age',notes:'change'}));assert.throws(()=>act(s,'p','closeSession',{id:'age'},'2026-09-19T23:00:00Z'));});
 test('AGE lateness thresholds do not stack penalties',()=>{let s=fixture();s=act(s,'p','attendance',{sessionId:'age',memberId:'a',status:'present',arrival:'20:15'});assert.equal(s.cycles[0].sessions[0].attendance.a.status,'present');s=act(s,'p','attendance',{sessionId:'age',memberId:'a',status:'present',arrival:'20:16'});assert.equal(s.cycles[0].sessions[0].attendance.a.status,'late');s=act(s,'p','attendance',{sessionId:'age',memberId:'a',status:'present',arrival:'21:31'});assert.equal(s.cycles[0].sessions[0].attendance.a.status,'absent');});
 test('sanction unpaid balance doubles once only',()=>{let s=act(fixture(),'p','fine',{memberId:'a',reason:'age_absence'});const id=s.fines[0].id;s=act(s,'t','finePayment',{id,amount:1000});s=act(s,'p','escalateFine',{id},'2026-08-02T12:00:00Z');assert.equal(s.fines[0].amount,9000);assert.equal(s.fines[0].paid,1000);assert.throws(()=>act(s,'p','escalateFine',{id},'2026-08-03T12:00:00Z'));});
 test('member API projection excludes others finances and emails',()=>{const s=lent();s.notices=[{id:'n',to:['p'],subject:'private',body:'private',channel:'inapp',status:'published',at:now,scheduledFor:'2026-07-01',readBy:[]}];const view=visibleState(s,s.members.find(m=>m.id==='a'));assert.equal(view.members.length,1);assert.ok(view.entries.every(e=>e.memberId==='a'));assert.equal(view.audit.length,0);assert.equal(view.notices.length,0);assert.deepEqual(view.loans[0].weights,[]);});
@@ -53,20 +53,20 @@ test('savings cash funds loans while preserving balances, reserved cash and exac
  assert.equal(balance(s,'savings'),70000);assert.equal(balance(s,'gold'),1300000);
  assert.equal(marketStatement(s,'a','2026-07-01').debt,0);
 });
-test('savings-only members earn proportional GOLD; day-of-AGE deposits are next period; individual statements are isolated',()=>{
+test('savings alone do not earn GOLD; day-of-AGE deposits are next period; individual statements are isolated',()=>{
  let s=act(lent(),'p','receipt',{memberId:'p',kind:'savings',amount:1300000,memo:'Savings'});
  const age='2026-09-19T22:00:00Z';
  s=act(s,'p','receipt',{memberId:'b',kind:'savings',amount:700000,memo:'New savings'},age);
  const preview=marketStatement(s,'p','2026-09-19');
- assert.equal(preview.preview.amount,2000);assert.equal(preview.loans.length,0);
+ assert.equal(preview.preview.amount,0);assert.equal(preview.loans.length,0);
  assert.ok(preview.transactions.every(e=>e.kind==='savings'));
  assert.equal(preview.preview.weights,undefined);
  s=act(s,'t','repayLoan',{id:s.loans[0].id,amount:100000},age);
  s=act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'Grand repayment',confirm:true},age);
  const result=marketStatement(s,'p','2026-09-19');
- assert.equal(result.earned,2000);assert.equal(result.amount,1302000);
+ assert.equal(result.earned,0);assert.equal(result.amount,1300000);
  assert.equal(balance(s,'association'),1000);
- assert.equal(s.goldSettlements[0].capital,2600000);
+ assert.equal(s.goldSettlements[0].capital,1300000);
  assert.throws(()=>act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'duplicate',confirm:true},age));
 });
 test('withdrawals require a real open AGE and reserve savings before independent approval',()=>{

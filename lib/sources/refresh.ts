@@ -34,12 +34,12 @@ function applyPreview(original:State,a:SourceArchive,actor:string,now:string,pre
 }
 
 // A scoped supplement is projected on read. Only the normal version-checked
-// save can persist it. Never release funds or replace an approved opening.
+// save can persist it. Extend untouched sessions only; keep cash on hold.
 export function reconcileTontine(s:State,a:SourceArchive):State{
  const u=a.tontineUpdate,c=activeCycle(s);
  if(!u||!c?.takeover||c.takeover.source!==u.source||c.takeover.asOf>=u.through)return s;
  const review=()=>{c.takeover!.tontineReview=true;return s;};
- if(c.takeover.validated||c.takeover.asOf!==u.prior||s.sourceCorrections?.length||u.through!==a.retrievedAt)return review();
+ if(c.takeover.asOf!==u.prior||s.sourceCorrections?.length||u.through!==a.retrievedAt)return review();
  const sessions=c.sessions.filter(x=>x.date>u.prior&&x.date<=u.through);
  const ids=new Set(sessions.map(x=>x.id));
  if(!sessions.length||sessions.some(x=>x.type!=='ordinary'||x.status!=='planned'||x.report||x.notes||x.decisions?.length||Object.keys(x.attendance).length)
@@ -48,7 +48,7 @@ export function reconcileTontine(s:State,a:SourceArchive):State{
     (e.cycleId===c.id&&e.account==='tontine'&&e.kind!=='source_reconciliation_hold'&&e.date<=u.through&&!e.relatedId?.startsWith('source-import:'))))return review();
  const actor='source-reconciliation',at=u.through+'T00:00:00.000Z';
  const p=sourceRefreshPreview(s,a,actor);
- if(!p.next||p.blocked.length||!p.added.length||p.added.some(e=>e.account!=='tontine'||!ids.has(e.sessionId||'')||!['payout','contribution'].includes(e.kind)))return review();
+ if(!p.next||p.blocked.some(reason=>!reason.startsWith("Reprise déjà validée"))||!p.added.length||p.added.some(e=>e.account!=='tontine'||!ids.has(e.sessionId||'')||!['payout','contribution'].includes(e.kind)))return review();
  const incoming=activeCycle(p.next)!;
  if(incoming.id!==c.id||c.sessions.length!==incoming.sessions.length||
   c.sessions.some(x=>!incoming.sessions.some(y=>y.id===x.id&&y.date===x.date&&x.type===y.type)))return review();
@@ -64,7 +64,7 @@ export function reconcileTontine(s:State,a:SourceArchive):State{
  const key='supplement:'+u.sha256;
  const audit=result.audit.at(-1)!;audit.id=key;
  for(const e of result.entries.slice(s.entries.length)){
-  if(e.kind==='source_reconciliation_hold')e.id=key+':hold';
+  if(e.kind==='source_reconciliation_hold')e.id=key+':hold:'+e.account;
   if(e.kind==='payout'&&e.memberId)(result.sourcePayouts??=[]).push({cycleId:u.source,memberId:e.memberId,date:e.date,amount:-e.amount});
  }
  return result;

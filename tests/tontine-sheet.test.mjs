@@ -56,7 +56,18 @@ test('duplicate tickets, oversized ticket, and later receipts cannot fund a seco
  x.beneficiaries.pop();x.beneficiaries[0].weight=1.5;
  assert.throws(()=>act(s,'proposeExpense',request),/seul passage/);
  x.beneficiaries[0].weight=1;s.entries[0].sessionId='x2';
- assert.throws(()=>act(s,'proposeExpense',request),/Reliquat/);
+ let next=act(s,'proposeExpense',request);
+ const payload={id:next.proposals[0].id,payoutMethod:'cash'};
+ assert.throws(()=>act(next,'approveExpense',payload,'t'));
+ next=act(next,'approveExpense',{...payload,paymentReference:'Receipt 67 / advance'},'t');
+ for(const m of next.members)next.cycles[0].sessions[1].attendance[m.id]={status:'present'};
+ next=act(next,'closeSession',{id:'x1'});
+ const c=next.cycles[0];
+ assert.equal(c.sessions[1].report.negativeBalance,true);
+ assert.equal(c.sessions[1].report.tontine.remaining,-200000);
+ assert.equal(meetingTontine(next,c,c.sessions[2]).opening,-200000);
+ assert.equal(meetingTontine(next,c,c.sessions[2]).remaining,300000);
+ assert.equal(next.entries.find(e=>e.account==='gold').amount,98000);
 });
 test('twenty shares never collapse onto a single draw date, even with consecutive tickets',()=>{
  const sessions=Array.from({length:20},()=>({}));
@@ -70,4 +81,17 @@ test('twenty shares never collapse onto a single draw date, even with consecutiv
   assert.ok(allocated*20<=35*(i+1));
  });
  assert.equal(allocated,35);
+});
+
+test('opening reserve needs two people and never changes contribution carry',()=>{
+ let s=sample();s.cycles[0].takeover={validated:true};
+ s.entries.push({id:'hold',account:'tontine',kind:'source_reconciliation_hold',cycleId:'c',amount:-500000});
+ const req={amount:500000,confirm:true,reference:'Bank reconciliation'};
+ s=act(s,'reconcileOpening',req);
+ const id=s.proposals[0].id;
+ assert.throws(()=>act(s,'reconcileOpening',{...req,id}));
+ assert.throws(()=>act(s,'approveExpense',{id},'t'));
+ s=act(s,'reconcileOpening',{...req,id},'t');
+ assert.equal(meetingTontine(s,s.cycles[0],s.cycles[0].sessions[1]).opening,500000);
+ assert.throws(()=>act(s,'reconcileOpening',{...req,id},'t'));
 });

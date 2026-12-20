@@ -4,11 +4,11 @@ import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
 import { sourceArchive } from '@/lib/sources/archive';
 import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
-import {runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
+import {journalWrites,runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
- const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today(),(await sourceArchive()).tontineUpdate?.sha256,'sheet-v2'])));
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today(),(await sourceArchive()).tontineUpdate?.sha256,'ledger-v20'])));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 function allowBootstrap(id:string){
@@ -39,11 +39,12 @@ export async function POST(req:Request){try{
  if(input.action==='closeCycle'){
   const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;
   // D1 batch is atomic. A guarded archive insert precedes the guarded state write.
-  const archiveKey='cycles/'+cycle.id+'/'+uid()+'.json';await bucket().put(archiveKey,JSON.stringify(s),{httpMetadata:{contentType:'application/json'}});s=compactState(s);const encoded=await encodeState(s);check(encoded.length<1800000,'Archive volumineuse.','Archive too large.',413);
+  const writes=await journalWrites(s,ctx.version);const archiveKey='cycles/'+cycle.id+'/'+uid()+'.json';await bucket().put(archiveKey,JSON.stringify(s),{httpMetadata:{contentType:'application/json'}});s=compactState(s);const encoded=await encodeState(s);check(encoded.length<1800000,'Archive volumineuse.','Archive too large.',413);
   const res=await db().batch([
+   ...writes,
    db().prepare('INSERT INTO archives (id,cycle,content,created_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM communities WHERE id = ? AND version = ?)').bind(cycle.id,cycle.name,JSON.stringify({blob:archiveKey}),new Date().toISOString(),'thebest237',ctx.version),
    db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',ctx.version)
-  ]);check(res[1].meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
+  ]);if(res.at(-1)!.meta.changes!==1)await bucket().delete(archiveKey);check(res.at(-1)!.meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
  }else await saveState(s,ctx.version);
  return json(await responseState(s,ctx.version+1,linked));
  }catch(e){return fail(e);}}

@@ -1,4 +1,4 @@
-import { type State,type Member,activeCycle,balance,businessDay,check,text,uid,applyAction } from './domain.ts';
+import { type State,type Member,activeCycle,nextDue,balance,businessDay,check,text,uid,applyAction } from './domain.ts';
 
 export type CreditPolicy={id:string;goldPercent:number;tontinePercent:number;validDays:number;cashReserve:number;adoptedAt:string;adoptedBy:string;reference:string};
 export type CreditVerification={id:string;memberId:string;cycleId:string;at:string;by:string;reference:string;goldOwned:number;goldBlocked:number;externalDebt:number;legacyArrears:number;futureTontineNet:number;hasBenefited:boolean;expected:number;onTime:number;entryIds:string[]};
@@ -25,8 +25,8 @@ export function principalWithin(cover:number){return Math.max(0,Math.floor(cover
 export function creditAssessment(s:State,memberId:string,now=new Date().toISOString(),excludeLoanId?:string):CreditAssessment{
  const day=businessDay(now,s.settings.timezone),cycle=activeCycle(s),scope=creditScope(s),m=s.members.find(m=>m.id===memberId),policy=s.creditPolicy||proposedCreditPolicy,v=s.creditVerifications?.find(v=>v.memberId===memberId&&v.cycleId===scope),blockers:string[]=[];
  const hasBenefited=!!v?.hasBenefited||s.entries.some(e=>e.memberId===memberId&&e.cycleId===scope&&e.kind==='payout'&&e.amount<0)||!!s.sourcePayouts?.some(p=>p.memberId===memberId&&(p.cycleId===scope||!!cycle&&p.date>=cycle.start&&p.date<=cycle.end)&&p.date<=day&&p.amount>0);
- const due=cycle?.status==='active'?cycle.sessions.filter(x=>x.type==='age'&&x.date>day&&x.status==='planned').sort((a,b)=>a.date.localeCompare(b.date))[0]?.date:null;
- if(!policy.adoptedAt)blockers.push('policy');if(!m?.active)blockers.push('inactive');if(!cycle||!due)blockers.push('cycle');
+ const due=cycle?.status==='active'?nextDue(s,day):null;
+ if(!policy.adoptedAt)blockers.push('policy');if(!m?.active)blockers.push('inactive');if(!cycle||!due||cycle.takeover?.tontineReview)blockers.push('cycle');
  const fundLimit=marketLiquidity(s).available;
  const result:CreditAssessment={at:now,cycleId:scope,verifiedAt:v?.at||null,policyAdopted:!!policy.adoptedAt,goldOwned:null,goldBlocked:null,goldAvailable:null,hasBenefited,tontineEligible:null,existingDebt:null,arrears:null,expected:null,onTime:null,fidelity:null,coveredAmount:null,collateralLimit:null,fundLimit,estimatedPrincipal:null,capacity:0,due:due||null,blockers};
  if(!v){blockers.push('verification');return result;}

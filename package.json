@@ -15,7 +15,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "typecheck": "node scripts/prepare-data.mjs && tsc --noEmit",
     "prepare:data": "node scripts/prepare-data.mjs",
-    "db:local": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0000_pale_terrax.sql"
+    "db:local": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0000_pale_terrax.sql && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0001_ledger_entries.sql"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

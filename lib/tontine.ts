@@ -6,9 +6,9 @@ type Ticket=Session['beneficiaries'][number];
 export const dueFor=(c:Cycle,weight:number)=>Math.round(c.amount*CHARTER.rounds*weight);
 
 // Inputs are in draw order. Reserve room for members who still need many
-// distinct dates. Work in half-share units; never break a full ticket.
+// distinct dates. Work in hundredths of a share; never break a full ticket.
 export function assignTurns(rounds:Session[],tickets:Ticket[]){
- const left=new Set(tickets),units=(b:Ticket)=>Math.round(b.weight*2);
+ const left=new Set(tickets),units=(b:Ticket)=>Math.round(b.weight*100);
  const total=tickets.reduce((n,b)=>n+units(b),0),count=rounds.length;
  const halves=tickets.filter(t=>t.weight===.5);
  const pairs=new Map<Ticket,Ticket>();
@@ -35,7 +35,7 @@ export function assignTurns(rounds:Session[],tickets:Ticket[]){
    let needed=0;
    for(const group of buckets.values()){
     const n=group.length-Number(taken.has(group[0].memberId))-(future-j);
-    if(n>0)needed+=2*n-Number(group.some(b=>left.has(b)&&b.weight===.5));
+    if(n>0)needed+=100*n-group.filter(b=>left.has(b)).reduce((sum,b)=>sum+100-units(b),0);
    }
    room=Math.min(room,Math.floor(total*(index+1+j)/count)-paid-needed);
   }
@@ -160,7 +160,7 @@ export function sheetDetails(s:State,c:Cycle,x:Session){
  const daily=x.type==='ordinary'?meetingTontine(state,c,x):null;
  const local=conflict&&daily?meetingTontine(s,c,x):null;
  const historical=!!(daily&&c.sheetReference&&x.date<=c.sheetReference.through);
- const entries=state.entries.filter(e=>e.sessionId===x.id&&e.account!=='membership_paid');
+ const entries=state.entries.filter(e=>(e.sessionId===x.id||e.obligationSessionId===x.id)&&e.account!=='membership_paid');
  return {state,daily,local,historical,entries};
 }
 export function defaultSheet(c:Cycle|undefined){

@@ -1,3 +1,4 @@
+import {ledgerBatches,appendSql} from './ledger-store';
 import {sheetState} from './sources/sheet-state';
 import {signedMember} from './admissions';
 import {sourceArchive} from './sources/archive';
@@ -22,7 +23,11 @@ export async function context(){const user=await authenticated(),data=await read
 export function json(data:unknown,status=200){return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});}
 export function fail(e:unknown){if(e instanceof RuleError)return json({error:e.message},e.status);console.error('thebest237: request failed',e instanceof Error?e.name:'error');return json({error:'Une erreur est survenue. Vérifiez l’état de l’opération avant de réessayer. | Something went wrong. Check the operation status before retrying.'},500);}
 export async function body(req:Request){const origin=req.headers.get('origin'),requestOrigin=new URL(req.url).origin;check(!!origin&&origin===requestOrigin,'Origine de requête refusée.','Request origin rejected.',403);check(req.headers.get('content-type')?.includes('application/json'),'JSON requis.','JSON required.',415);const value=await req.text();check(value.length<=100000,'Requête trop volumineuse.','Request is too large.',413);try{return JSON.parse(value);}catch{throw new RuleError('JSON invalide / Invalid JSON');}}
-export async function saveState(state:State,version:number){const encoded=await encodeState(state);check(encoded.length<1800000,'Le volume de ce cycle nécessite un archivage accompagné.','This cycle volume requires assisted archival.',413);const result=await db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',version).run();check(result.meta.changes===1,'Une autre personne a enregistré une modification. Rechargez et réessayez.','Another person saved a change. Refresh and retry.',409);}
+export async function journalWrites(state:State,version:number){
+ const rows=await db().prepare('SELECT data FROM ledger_entries ORDER BY rowid').all<{data:string}>();
+ return ledgerBatches(state,rows.results.map(r=>r.data)).map(chunk=>db().prepare(appendSql).bind(version+1,chunk,'thebest237',version));
+}
+export async function saveState(state:State,version:number){const encoded=await encodeState(state);check(encoded.length<1800000,'Le volume de ce cycle nécessite un archivage accompagné.','This cycle volume requires assisted archival.',413);const results=await db().batch([...await journalWrites(state,version),db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',version)]);check(results.at(-1)!.meta.changes===1,'Une autre personne a enregistré une modification. Rechargez et réessayez.','Another person saved a change. Refresh and retry.',409);}
 export async function responseState(state:State,version:number,actor:Member){return {state:sheetState(state,actor,await sourceArchive()),version,actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},sourceVersion,importAvailable:!!sourceVersion&&(state.sourceVersion!==sourceVersion||!state.cycles.length)&&actor.role==='president',emailConfigured:!!(runtime().RESEND_API_KEY&&runtime().EMAIL_FROM),schedulerConfigured:!!runtime().CRON_SECRET};}
 
 export function bucket(){check(env.BUCKET,'Service d’archives indisponible.','Archive service unavailable.',503);return env.BUCKET;}

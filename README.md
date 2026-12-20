@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 19.
+Code source de l’application communautaire, exporté à partir de la version 20.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,10 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 20 · Journal des opérations et clôture
+
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer le schéma SQL 0001 après le schéma initial avant utilisation.
 
 ## Version 19 · Report de séance
 
@@ -79,7 +83,7 @@ pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique la migration initiale à une base D1 locale vierge ;
+La commande **db:local** applique les migrations 0000 et 0001 à une base D1 locale vierge ;
 ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
 http://localhost:5173. Choisir la démonstration ou se connecter localement avec
 l’identité de développement simulée. La première initialisation crée la présidence.

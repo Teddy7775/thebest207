@@ -16,6 +16,7 @@ export function newPayment(s:State,actor:Member,input:any,provider:'stripe'|'pay
   check(cycle?.status==='active'&&session?.type==='ordinary'&&session.status==='planned','Séance ordinaire active requise.','Active ordinary meeting required.');
   check(amount<=cycle.amount*member.shares-paidContribution(s,session.id,member.id),'Le montant dépasse le solde de la cotisation.','Amount exceeds the contribution balance.');
  }
+ if(input.kind==='gold'&&input.sessionId)check(amount+s.entries.filter(e=>e.memberId===member.id&&e.kind==='gold'&&(e.sessionId===input.sessionId||e.obligationSessionId===input.sessionId)).reduce((n,e)=>n+e.amount,0)<=s.settings.goldPerAge,'Montant GOLD de séance dépassé.','AGE GOLD amount exceeded.');
  if(input.kind==='gold'&&input.sessionId)check(cycle?.status==='active'&&session?.type==='age'&&session.status==='planned','AGE non clôturée requise.','Open AGE required.');
  check(!(s.payments||[]).some(p=>p.memberId===member.id&&p.kind===input.kind&&p.sessionId===(input.sessionId||undefined)&&['creating','pending'].includes(p.status)),'Un paiement similaire attend déjà confirmation. Actualisez son statut avant de recommencer.','A similar payment is pending. Refresh its status before starting another.',409);
  return {description:String(input.description||'').slice(0,250),fineId:input.kind==='fine'?input.fineId:undefined,sessionDate:session?.date,id:input.id,provider,memberId:member.id,kind:input.kind,account:accountFor(input.kind),amount,currency:'USD',cycleId:cycle?.id||'opening',sessionId:input.sessionId||undefined,createdBy:actor.id,createdAt:now,updatedAt:now,status:'creating',refunded:0,disputed:false,test};
@@ -29,6 +30,19 @@ export function observePayment(original:State,id:string,o:Observation,now=new Da
  check(Number.isSafeInteger(o.refunded)&&o.refunded>=0&&o.refunded<=p.amount,'Montant de remboursement incohérent.','Inconsistent refund amount.');
  if(o.captureId)p.captureId=o.captureId;p.updatedAt=now;p.error=o.review;if(o.fee!==undefined){check(Number.isSafeInteger(o.fee)&&o.fee>=0&&o.fee<=p.amount,'Frais incohérents.','Invalid fee.');p.fee=o.fee;}
  if(p.test){p.status=o.paid?'test_paid':o.cancelled?'cancelled':'pending';if(p.status!==previousStatus)p.alertVersion=(p.alertVersion||0)+1;return s;}
+ if((o.paid||p.unallocated!==undefined)&&!p.credited&&p.sessionId&&['contribution','gold'].includes(p.kind)){
+  const c=s.cycles.find(c=>c.id===p.cycleId),m=c?.participants?.find(v=>v.memberId===p.memberId)??s.members.find(v=>v.id===p.memberId);
+  const due=p.kind==='gold'?s.settings.goldPerAge:Math.round((c?.amount||0)*(m?.shares||0));
+  const posted=s.entries.filter(e=>e.memberId===p.memberId&&e.kind===p.kind&&(e.sessionId===p.sessionId||e.obligationSessionId===p.sessionId)).reduce((n,e)=>n+e.amount,0);
+  if(p.unallocated!==undefined||posted+p.amount>due){
+   const delta=p.amount-Math.max(o.refunded,p.refunded)-(p.unallocated||0);
+   if(delta)add(s,p,now,delta,'unallocated','processor_review');
+   p.unallocated=(p.unallocated||0)+delta;p.refunded=Math.max(o.refunded,p.refunded);
+   p.error='Excédent à rapprocher / Excess under review';p.status=p.unallocated?'paid':'refunded';
+   if(delta){p.alertVersion=(p.alertVersion||0)+1;s.audit.push({id:uid(),at:now,actor:'payment-provider',action:'paymentExcess',detail:JSON.stringify({id,delta})});}
+   return s;
+  }
+ }
  if(o.paid&&!p.credited){
   // An actual provider capture credits the obligation once. The funds remain reserved until bank reconciliation.
   add(s,p,now,p.amount,p.kind);add(s,p,now,-p.amount,'processor_hold');
