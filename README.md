@@ -1,6 +1,6 @@
 # THEBEST237 · Together We thrive
 
-Code source de l’application communautaire, exporté à partir de la version 20.
+Code source de l’application communautaire, exporté à partir de la version 21.
 Le dépôt s’appelle **thebest207** ; le nom de l’application reste **THEBEST237**.
 Interface français/anglais, sur ordinateur, tablette et téléphone.
 
@@ -8,6 +8,10 @@ Cette édition commence avec une **base vide**. Elle ne contient ni classeur, ni
 nominative, ni journal financier réel, ni règlement privé, ni clé de service.
 Elle n’est pas reliée à la base du site hébergé. Les données de démonstration et les
 données de test sont fictives. Le dépôt n’active aucun déploiement automatique.
+
+## Version 21 · Saisie en séance
+
+La feuille distingue séance active et simulation, avec saisie des cotisations et des opérations du jour.
 
 ## Version 20 · Journal des opérations et clôture
 

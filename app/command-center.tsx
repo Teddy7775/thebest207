@@ -16,7 +16,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const president=role==='president',manage=['president','secretary','treasurer','financial_secretary'].includes(role),finance=['president','treasurer','financial_secretary'].includes(role),read=finance||['auditor','investment_director'].includes(role),secretary=role==='secretary';
  const planData=manage?s.cyclePlan:undefined;
  const sessions=[...(c?.sessions||[])].sort((a,b)=>a.date.localeCompare(b.date)),rounds=sessions.filter(x=>x.type==='ordinary'),ages=sessions.filter(x=>x.type==='age');
- const open=sessions.filter(x=>x.status==='planned'&&(!c?.sheetReference||x.type!=='ordinary'||x.date>c.sheetReference.through)),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
+ const open=sessions.filter(x=>x.status==='planned'&&(!c?.sheetReference||x.type!=='ordinary'||x.date>c.sheetReference.through)),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=open.find(x=>x.date===day)||past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
  const done=sessions.length-open.length,progress=sessions.length?Math.round(done*100/sessions.length):0;
  const locked=!!c&&(orderLocked(c)||day>=monthAdd(c.start,2)),review=c?turns(c).filter(v=>v.review):[];
  const checks=c&&read?closingChecks(s,c):null;
@@ -75,7 +75,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  <div className="cc-track" aria-label={t('Avancement des séances','Meeting progress')} role="progressbar" aria-valuenow={progress} aria-valuemax={100}>{sessions.map(x=><span key={x.id} title={date(x.date)} data-closed={x.status==='closed'} data-age={x.type==='age'}/>)}</div>
  <small>{done} / {sessions.length} {t('séances clôturées','meetings closed')} · {rounds.length} {t('tontines','rounds')} · {ages.length} AGE</small></>:<p>{t('Préparez les dates et les engagements. La présidence pourra ensuite ouvrir le cycle et en approuver les règles.','Plan dates and contributions. The president can then open the cycle and approve its rules.')}</p>}
  </div>
- <div className="cc-focus"><p><CalendarDays size={17}/>{focus?(past.length?t('Première séance à régulariser','Earliest open meeting'):t('Prochaine séance','Next meeting')):t('Prochaine étape','Next step')}</p>
+ <div className="cc-focus"><p><CalendarDays size={17}/>{focus?(focus.date===day?t('Séance du jour','Today’s meeting'):past.length?t('Première séance à régulariser','Earliest open meeting'):t('Prochaine séance','Next meeting')):t('Prochaine étape','Next step')}</p>
  <strong>{focus?(focus.type==='age'?'AGE':'Tontine '+(rounds.indexOf(focus)+1))+' · '+date(focus.date):c?t('Bilan du cycle','Cycle review'):t('Reconduction','Renewals')}</strong>
  {focus&&<button onClick={()=>meet(focus.id)}>{t('Ouvrir la feuille','Open meeting sheet')}<ArrowRight size={17}/></button>}
  {!focus&&<button onClick={()=>document.getElementById('cc-cycle')?.scrollIntoView({behavior:'smooth'})}>{t('Voir les étapes','Review steps')}<ArrowRight size={16}/></button>}</div>

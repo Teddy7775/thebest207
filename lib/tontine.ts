@@ -163,7 +163,8 @@ export function sheetDetails(s:State,c:Cycle,x:Session){
  const entries=state.entries.filter(e=>(e.sessionId===x.id||e.obligationSessionId===x.id)&&e.account!=='membership_paid');
  return {state,daily,local,historical,entries};
 }
-export function defaultSheet(c:Cycle|undefined){
+export function defaultSheet(c:Cycle|undefined,day?:string){
  const sessions=c?.sessions||[],through=c?.sheetReference?.through;
- return sessions.find(x=>x.status==='planned'&&(!through||x.date>through))||sessions.find(x=>x.status==='planned')||sessions[0];
+ const open=sessions.filter(x=>x.status==='planned'&&(!through||x.date>through||x.type==='age'));
+ return (day&&open.find(x=>x.date===day))||open[0]||sessions.find(x=>x.date===day)||sessions.at(-1);
 }

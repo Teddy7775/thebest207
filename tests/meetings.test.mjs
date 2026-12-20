@@ -17,4 +17,11 @@ test('cent parsing exact; ambiguous formats, negatives, excess decimals rejected
 const record={id:'r',source:'2026-2027',sheet:'14',refs:['S4'],category:'tontine_receipt',memberKey:'a',date:'2026-09-12',amount:100000,values:{}};
 test('source correction retains original and audit without creating money',()=>{const s=correctSource(fixture(),'f',record,{amount:50000,date:'2026-09-12',reason:'Reçu vérifié numéro 123'},now);assert.equal(record.amount,100000);assert.equal(correctedRecords([record],s.sourceCorrections)[0].amount,50000);assert.equal(s.sourceCorrections[0].previous.amount,100000);assert.equal(s.entries.length,0);assert.equal(s.audit.at(-1).action,'correctSource');});
 test('corrections restricted to finance and private member records',()=>{assert.throws(()=>correctSource(fixture(),'a',record,{amount:0,date:'2026-09-12',reason:'not authorized'},now));const s=correctSource(fixture(),'f',record,{amount:50000,date:'2026-09-12',reason:'Reçu vérifié numéro 123'},now);assert.equal(visibleState(s,s.members.find(m=>m.id==='a')).sourceCorrections.length,1);assert.equal(visibleState(s,s.members.find(m=>m.id==='s')).sourceCorrections.length,0);});
+test('other receipts need a description and never inflate tontine',()=>{
+ const payment=[{kind:'other_income',amount:2500}];
+ assert.throws(()=>act(fixture(),'meetingBatch',payload(payment)));
+ const s=act(fixture(),'meetingBatch',payload(payment,{memo:'Don du jour'}));
+ assert.equal(balance(s,'association'),2500);assert.equal(balance(s,'tontine'),0);
+ assert.equal(meetingTotals(s.entries).totalIn,2500);
+});
 console.log(`${n} meeting and correction tests passed.`);
