@@ -1,6 +1,6 @@
 import {queueReceipt} from './receipts.ts';
 import {CHARTER} from '../charter.ts';
-import { type State,type Member,check,cents,uid,activeCycle,paidContribution,balance,businessDay,cycleParticipants } from '../domain.ts';
+import { type State,type Member,check,cents,uid,activeCycle,paidContribution,paidGold,creditedTo,balance,businessDay,cycleParticipants } from '../domain.ts';
 import type { Payment } from './model';
 export const payableKinds=['contribution','gold','membership','death','operating','bureau','age_budget','replenishment','savings','fine'] as const;
 export const accountFor=(kind:string)=>kind==='contribution'?'tontine':kind==='gold'?'gold':kind==='savings'?'savings':['death','replenishment'].includes(kind)?'death':'association';
@@ -16,7 +16,7 @@ export function newPayment(s:State,actor:Member,input:any,provider:'stripe'|'pay
   check(cycle?.status==='active'&&session?.type==='ordinary'&&session.status==='planned','Séance ordinaire active requise.','Active ordinary meeting required.');
   check(amount<=cycle.amount*member.shares-paidContribution(s,session.id,member.id),'Le montant dépasse le solde de la cotisation.','Amount exceeds the contribution balance.');
  }
- if(input.kind==='gold'&&input.sessionId)check(amount+s.entries.filter(e=>e.memberId===member.id&&e.kind==='gold'&&(e.sessionId===input.sessionId||e.obligationSessionId===input.sessionId)).reduce((n,e)=>n+e.amount,0)<=s.settings.goldPerAge,'Montant GOLD de séance dépassé.','AGE GOLD amount exceeded.');
+ if(input.kind==='gold'&&input.sessionId)check(amount+paidGold(s,input.sessionId,member.id)<=s.settings.goldPerAge,'Montant GOLD de séance dépassé.','AGE GOLD amount exceeded.');
  if(input.kind==='gold'&&input.sessionId)check(cycle?.status==='active'&&session?.type==='age'&&session.status==='planned','AGE non clôturée requise.','Open AGE required.');
  check(!(s.payments||[]).some(p=>p.memberId===member.id&&p.kind===input.kind&&p.sessionId===(input.sessionId||undefined)&&['creating','pending'].includes(p.status)),'Un paiement similaire attend déjà confirmation. Actualisez son statut avant de recommencer.','A similar payment is pending. Refresh its status before starting another.',409);
  return {description:String(input.description||'').slice(0,250),fineId:input.kind==='fine'?input.fineId:undefined,sessionDate:session?.date,id:input.id,provider,memberId:member.id,kind:input.kind,account:accountFor(input.kind),amount,currency:'USD',cycleId:cycle?.id||'opening',sessionId:input.sessionId||undefined,createdBy:actor.id,createdAt:now,updatedAt:now,status:'creating',refunded:0,disputed:false,test};
@@ -33,7 +33,7 @@ export function observePayment(original:State,id:string,o:Observation,now=new Da
  if((o.paid||p.unallocated!==undefined)&&!p.credited&&p.sessionId&&['contribution','gold'].includes(p.kind)){
   const c=s.cycles.find(c=>c.id===p.cycleId),m=c?.participants?.find(v=>v.memberId===p.memberId)??s.members.find(v=>v.id===p.memberId);
   const due=p.kind==='gold'?s.settings.goldPerAge:Math.round((c?.amount||0)*(m?.shares||0));
-  const posted=s.entries.filter(e=>e.memberId===p.memberId&&e.kind===p.kind&&(e.sessionId===p.sessionId||e.obligationSessionId===p.sessionId)).reduce((n,e)=>n+e.amount,0);
+  const posted=s.entries.filter(e=>e.memberId===p.memberId&&e.kind===p.kind&&creditedTo(e,p.sessionId!)).reduce((n,e)=>n+e.amount,0);
   if(p.unallocated!==undefined||posted+p.amount>due){
    const delta=p.amount-Math.max(o.refunded,p.refunded)-(p.unallocated||0);
    if(delta)add(s,p,now,delta,'unallocated','processor_review');

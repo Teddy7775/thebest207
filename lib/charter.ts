@@ -7,3 +7,9 @@ export const CHARTER=Object.freeze({
 });
 export const withheldFee=(principal:number)=>Math.round(principal*CHARTER.interest/100);
 export const goldPool=(fees:number)=>Math.round(fees*CHARTER.investors/CHARTER.interest);
+// Withheld: the member receives less and repays the principal.
+// Added: the member receives the principal and repays it plus 5%.
+export const interestFor=(principal:number,mode:'withheld'|'added')=>{
+ const fee=withheldFee(principal);
+ return mode==='withheld'?{withheldInterest:fee,interest:0,netDisbursed:principal-fee}:{withheldInterest:0,interest:fee,netDisbursed:principal};
+};

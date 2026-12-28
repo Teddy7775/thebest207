@@ -38,7 +38,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 - Les prêts mobilisent la trésorerie GOLD puis l’épargne disponible, en respectant la réserve et les retraits en attente. L’épargne volontaire ne constitue pas une garantie personnelle.
 - Un principal de 1 000 $ donne 950 $ nets et 1 000 $ à rembourser à la prochaine AGE. Une reconduction exige un nouveau paiement vérifié pour la période suivante.
-- La clôture répartit les intérêts effectivement perçus : 4/5 crédités en GOLD au prorata du GOLD et de l’épargne de la veille, 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
+- La clôture répartit les intérêts effectivement perçus : 4/5 aux membres dont l’argent a été prêté (en GOLD au prorata du GOLD de la veille, ou en épargne pour la part prêtée par l’épargne), 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
 - Les nouveaux prêts exigent une prochaine AGE programmée. Les retraits d’épargne exigent deux cycles, un préavis de 14 jours et une double validation le jour du grand remboursement.
 
 ## Version 15 · Accès et confidentialité
@@ -117,11 +117,31 @@ y compris des anomalies volontaires, indépendamment des données privées.
 | tests/ | Tests automatisés et exemples synthétiques |
 
 Une part par défaut représente 1 000 USD à chacune des 20 séances ordinaires.
-Le cycle comporte trois AGE. Lors d’un nouveau prêt de 1 000 USD, les intérêts
-de 50 USD sont retenus à la source, 950 USD sont décaissés et le principal de
-1 000 USD reste à rembourser. Les intérêts perçus sont répartis à l’AGE :
-80 % pour les avoirs GOLD vérifiés et 20 % pour la gestion. Le code conserve
-le traitement distinct des anciens prêts.
+Le cycle comporte trois AGE. Un prêt porte 5 % d’intérêt fixe jusqu’à l’AGE suivante,
+selon l’un des deux modes choisis à la demande. Pour 1 000 USD :
+
+| Mode | Remis au membre | À rembourser |
+| --- | --- | --- |
+| Intérêts retenus au départ | 950 USD | 1 000 USD |
+| Intérêts ajoutés à la fin | 1 000 USD | 1 050 USD |
+
+Les intérêts perçus sont répartis à l’AGE : 80 % aux membres dont l’argent a été
+prêté et 20 % à la gestion. Les prêts utilisent le GOLD, puis l’épargne des membres
+quand il est épuisé ou réservé à un projet. La part GOLD suit les avoirs de la veille
+de l’AGE ; la part épargne suit les soldes à la date du prêt et s’ajoute à l’épargne.
+
+### Impayés et défauts (lib/defaults.ts)
+
+- Un arriéré se règle après la clôture : il est crédité à la séance d’origine, la plus
+  ancienne d’abord. Le rapport clôturé ne change pas.
+- Un défaut exige deux personnes : le directeur des projets (gestionnaire des fonds)
+  et un responsable financier du bureau.
+- Pour un déficit de tontine, la caisse du bureau avance ce que son solde permet.
+  Elle est remboursée en premier par tout paiement tardif ou toute saisie.
+- Une saisie se fait sur le GOLD du membre, tout de suite, ou sur son prochain
+  bénéfice de tontine. Dans ce cas, la cotisation du jour encore due est aussi retenue
+  et l’application indique le montant net à remettre.
+- Aucun intérêt supplémentaire n’est ajouté automatiquement après l’échéance.
 
 ## Réintégrer les sources dans un environnement privé
 
