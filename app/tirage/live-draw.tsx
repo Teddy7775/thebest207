@@ -1,7 +1,8 @@
 'use client';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Check,Dices,Download,Maximize,MonitorUp,ShieldCheck,ArrowLeft} from 'lucide-react';
+import {Check,Dices,Download,FileText,Maximize,MonitorUp,ShieldCheck,ArrowLeft} from 'lucide-react';
 import EmailLogin from '../email-login';
+import {categoryLabel} from '@/lib/enrollment';
 import qrcode from 'qrcode-generator';
 import {cleanValue,revealed,verifyDraw,MIN_CONTRIBUTIONS,type DrawProof} from '@/lib/live-draw';
 type Draw={id:string;status:'open'|'closed'|'revealed';rehearsal:boolean;active:boolean;cycle:string;commitment:string;tickets:number;roster:{id:string;name:string;ready:boolean}[];mine?:string;revealAt:string|null;proof?:DrawProof};
@@ -56,7 +57,8 @@ function Code({text}:{text:string}){
  return <svg viewBox={`-3 -3 ${code.n+6} ${code.n+6}`} role="img" aria-label={text} shapeRendering="crispEdges"><rect x="-3" y="-3" width="100%" height="100%" fill="#fff"/><path d={code.path} fill="#08302a"/></svg>;
 }
 function Board({draw,shown,lang,me}:{draw:Draw;shown:number;lang:Lang;me:string}){
- return <ol className="draw-board">{draw.proof!.ranks.map((r,i)=><li key={r.rank} className={(i<shown?'out':'')+(r.memberId===me&&i<shown?' mine':'')}><b>{r.rank}</b>{i<shown&&<span>{draw.proof!.names[r.memberId]}{r.weight<1&&<em> ({r.weight})</em>}<small>{dated(r.date,lang)}</small></span>}</li>)}</ol>;
+ const t=(f:string,e:string)=>lang==='fr'?f:e;
+ return <ol className="draw-board">{draw.proof!.ranks.map((r,i)=><li key={r.rank} className={(i<shown?'out':'')+(r.memberId===me&&i<shown?' mine':'')}><b>{r.rank}</b>{i<shown&&<span>{draw.proof!.names[r.memberId]}{r.weight<1&&<em> ({r.weight})</em>}<small>{dated(r.date,lang)} · {t('cat. ','cat. ')}{r.group}</small></span>}</li>)}</ol>;
 }
 function Monitor({draw,shown,wait,done,t,lang}:Props){
  const ready=draw.roster.filter(m=>m.ready).length,last=shown?draw.proof!.ranks[shown-1]:undefined,url=location.origin+'/tirage';
@@ -64,7 +66,7 @@ function Monitor({draw,shown,wait,done,t,lang}:Props){
   <section><p className="draw-count" role="status"><b>{ready}</b> / {draw.roster.length}<span>{t('membres ont participé','members have taken part')}</span></p>
    <ul className="draw-roster">{draw.roster.map(m=><li key={m.id} className={m.ready?'ready':''}>{m.ready&&<Check size={18}/>}{m.name}</li>)}</ul>
    <p className="draw-print"><ShieldCheck size={20}/>{t('Empreinte du secret, publiée avant toute participation : ','Fingerprint of the secret, published before anyone took part: ')}<code>{short(draw.commitment)}</code></p></section></div>;
- return <div className="draw-stage">{!done&&(shown?<div className="draw-now" key={shown} aria-live="polite"><b>{last!.rank}</b><div><strong>{draw.proof!.names[last!.memberId]}</strong><span>{dated(last!.date,lang)}</span></div></div>:<div className="draw-now countdown" key={wait}><b>{Math.max(1,wait)}</b><div><strong>{t('Le tirage commence','The draw is starting')}</strong></div></div>)}
+ return <div className="draw-stage">{!done&&(shown?<div className="draw-now" key={shown} aria-live="polite"><b>{last!.rank}</b><div><strong>{draw.proof!.names[last!.memberId]}</strong><span>{dated(last!.date,lang)}</span><small>{categoryLabel(draw.proof!.categories,last!.group,lang)}</small></div></div>:<div className="draw-now countdown" key={wait}><b>{Math.max(1,wait)}</b><div><strong>{t('Le tirage commence','The draw is starting')}</strong></div></div>)}
   {done&&<div className="draw-end"><h1>{t('Tirage terminé','Draw complete')}</h1><p>{t('Chacun peut vérifier le résultat sur son téléphone.','Everyone can check the result on their phone.')} <code>{short(draw.commitment)}</code></p></div>}
   <Board draw={draw} shown={shown} lang={lang} me=""/></div>;
 }
@@ -84,6 +86,7 @@ function Phone({draw,view,shown,wait,done,t,lang,reload}:Props){
   {part&&draw.mine&&<p>{t('Votre participation comptée : ','Your contribution, counted: ')}<b>{draw.proof!.contributions.find(c=>c.memberId===view.me.id)?.value||t('absente','missing')}</b></p>}
   {check?<ul className="draw-checks">{([[check.secret,t('Le secret correspond à l’empreinte publiée avant le tirage','The secret matches the fingerprint published before the draw')],[check.list,t('La liste des participants n’a pas changé','The participant list did not change')],[check.order,t('Le calcul redonne exactement le même ordre','The calculation gives exactly the same order')]] as const).map(([ok,label])=><li key={label} className={ok?'ok':'bad'}>{ok?'✓':'✗'} {label}</li>)}</ul>:<button className="draw-main" onClick={async()=>setCheck(await verifyDraw(draw.proof!))}><ShieldCheck size={18}/>{t('Vérifier','Check')}</button>}
   {draw.proof!.cancelled.length>0&&<p>{t('Tirages annulés avant celui-ci : ','Draws cancelled before this one: ')}{draw.proof!.cancelled.map(c=>c.by+' ('+c.reason+')').join(', ')}</p>}
+  {!draw.rehearsal&&<a className="draw-main" href="/tirage/rapport"><FileText size={18}/>{t('Rapport et calendrier','Report and calendar')}</a>}
   <button className="draw-second" onClick={save}><Download size={16}/>{t('Télécharger la preuve','Download the proof')}</button></section>}
  <section className="draw-card"><Board draw={draw} shown={shown} lang={lang} me={view.me.id}/></section></>;
  return <section className="draw-card">{!part?<><h1>{t('Vous suivez le tirage','You are watching the draw')}</h1><p>{t('Vous n’avez pas de part dans ce cycle.','You have no share in this cycle.')}</p></>
@@ -106,7 +109,7 @@ function Conduct({draw,view,done,t,lang,reload}:Props){
    :ask==='cancel'?sure(t('Le motif restera attaché à la preuve du prochain tirage.','The reason stays attached to the next draw’s proof.'),t('Annuler le tirage','Cancel the draw'),{action:'cancel',id:draw.id,reason},<input aria-label={t('Motif','Reason')} placeholder={t('Motif','Reason')} maxLength={40} value={reason} onChange={e=>setReason(e.target.value)}/>)
    :<div className="draw-row"><button className="draw-second" onClick={()=>setAsk('cancel')}>{t('Annuler','Cancel')}</button><button className="draw-main" disabled={!draw.rehearsal&&ready<MIN_CONTRIBUTIONS} onClick={()=>setAsk('reveal')}>{t('Lancer le tirage','Start the draw')}</button></div>}</>
   :<>{draw?.active&&done&&<button className="draw-second" disabled={busy} onClick={()=>run({action:'finish',id:draw.id})}>{t('Fermer ce résultat','Close this result')}</button>}
-   {(!draw||done)&&(ask==='open'?sure(t('Ouvrir le tirage réel ? La liste des parts et des groupes sera figée pour ce tirage.','Open the real draw? The list of shares and groups is frozen for this draw.'),t('Ouvrir le tirage','Open the draw'),{action:'open'})
+   {(!draw||done)&&(ask==='open'?sure(t('Ouvrir le tirage réel ? La liste des noms et des catégories sera figée pour ce tirage.','Open the real draw? The list of names and categories is frozen for this draw.'),t('Ouvrir le tirage','Open the draw'),{action:'open'})
    :<div className="draw-row"><button className="draw-second" disabled={busy} onClick={()=>run({action:'open',rehearsal:true})}>{t('Répétition','Rehearsal')}</button><button className="draw-main" disabled={!view.cycle?.ready} onClick={()=>setAsk('open')}>{t('Ouvrir le tirage réel','Open the real draw')}</button></div>)}
    {!view.cycle?.ready&&<small>{t('Le tirage réel s’ouvre quand un cycle est en préparation et ses règles approuvées.','The real draw opens once a cycle is being prepared and its rules are approved.')}</small>}</>}
  </section>;

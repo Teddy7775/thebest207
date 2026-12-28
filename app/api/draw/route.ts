@@ -1,8 +1,9 @@
 import {activeCycle,check,drawableCycle,recordDraw,RuleError,uid} from '@/lib/domain';
 import {assertDrawable,cleanValue,drawList,listHash,newSecret,resolveDraw,sha256,MIN_CONTRIBUTIONS,REVEAL_DELAY,type Contribution,type DrawList,type DrawProof} from '@/lib/live-draw';
+import type {Category} from '@/lib/enrollment';
 import {authenticated,body,context,db,fail,json,saveState} from '@/lib/server';
 export const dynamic='force-dynamic';
-type Data={cycle:string;openedAt:string;openedBy:string;list:DrawList;listHash:string;commitment:string;names:Record<string,string>;cancelled?:{at:string;by:string;reason:string}};
+type Data={cycle:string;openedAt:string;openedBy:string;list:DrawList;listHash:string;commitment:string;names:Record<string,string>;categories?:Category[];cancelled?:{at:string;by:string;reason:string}};
 type Row={id:string;cycle:string;status:'open'|'closed'|'revealed'|'cancelled';rehearsal:number;active:number|null;secret:string;data:string;proof:string|null;reveal_at:string|null};
 const managers=['president','secretary'];
 const latest=()=>db().prepare("SELECT * FROM draws WHERE active=1 OR (status='revealed' AND rehearsal=0) ORDER BY active DESC,created_at DESC LIMIT 1").first<Row>();
@@ -32,7 +33,7 @@ export async function POST(req:Request){try{
   const list=drawList(state,cycle,rehearsal),secret=newSecret();
   await assertDrawable(list);
   const ids=new Set(list.tickets.map(t=>t.memberId));
-  const data:Data={cycle:cycle.name,openedAt:now,openedBy:actor.name,list,listHash:await listHash(list),commitment:await sha256(secret),names:Object.fromEntries(state.members.filter(m=>ids.has(m.id)).map(m=>[m.id,m.name]))};
+  const data:Data={cycle:cycle.name,openedAt:now,openedBy:actor.name,list,listHash:await listHash(list),commitment:await sha256(secret),categories:cycle.categories,names:Object.fromEntries(state.members.filter(m=>ids.has(m.id)).map(m=>[m.id,m.name]))};
   // A finished draw gives way to the next one; a running one never does.
   const res=await db().batch([
    db().prepare("UPDATE draws SET active=NULL WHERE active=1 AND status='revealed'"),
@@ -68,14 +69,14 @@ export async function POST(req:Request){try{
  }
  check(input.action==='reveal','Opération invalide.','Invalid operation.');
  if(row.status==='revealed')return json({ok:true});
- if(!row.rehearsal&&activeCycle(state)?.drawn!==true)check(await listHash(drawList(state,drawableCycle(state,actor,now)))===data.listHash,'Les parts, les groupes ou les dates ont changé depuis l’ouverture. Annulez ce tirage et ouvrez-en un autre.','Shares, groups or dates changed since opening. Cancel this draw and open another.');
+ if(!row.rehearsal&&activeCycle(state)?.drawn!==true)check(await listHash(drawList(state,drawableCycle(state,actor,now)))===data.listHash,'Les noms, les catégories ou les dates ont changé depuis l’ouverture. Annulez ce tirage et ouvrez-en un autre.','Names, categories or dates changed since opening. Cancel this draw and open another.');
  const count=(await contributions(row.id)).length;
  check(row.rehearsal||count>=MIN_CONTRIBUTIONS,`Il faut au moins ${MIN_CONTRIBUTIONS} participations.`,`At least ${MIN_CONTRIBUTIONS} contributions are required.`);
  // Freeze first: from here the result is fixed, and a retry gives the same one.
  await db().prepare("UPDATE draws SET status='closed' WHERE id=? AND status='open'").bind(row.id).run();
  const all=await contributions(row.id),result=await resolveDraw(data.list,row.secret,all);
  const cancelled=(await db().prepare("SELECT data FROM draws WHERE cycle=? AND rehearsal=0 AND status='cancelled' ORDER BY created_at").bind(row.cycle).all<{data:string}>()).results.map(r=>(JSON.parse(r.data) as Data).cancelled!);
- let proof:DrawProof={format:'thebest237-draw-v1',id:row.id,rehearsal:!!row.rehearsal,cycle:data.cycle,openedAt:data.openedAt,drawnAt:now,list:data.list,listHash:data.listHash,commitment:data.commitment,secret:row.secret,contributions:all,attempt:result.attempt,ranks:result.ranks,names:data.names,cancelled};
+ let proof:DrawProof={format:'thebest237-draw-v1',id:row.id,rehearsal:!!row.rehearsal,cycle:data.cycle,openedAt:data.openedAt,drawnAt:now,list:data.list,listHash:data.listHash,commitment:data.commitment,secret:row.secret,contributions:all,attempt:result.attempt,ranks:result.ranks,names:data.names,categories:data.categories,cancelled};
  if(!row.rehearsal)for(let attempt=0;;attempt++){
   const fresh=attempt?await context():ctx,cycle=fresh.state.cycles.find(c=>c.id===row.cycle);
   const saved=cycle?.drawProof?JSON.parse(cycle.drawProof) as DrawProof:null;

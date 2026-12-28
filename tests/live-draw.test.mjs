@@ -61,7 +61,7 @@ test('une requête ordinaire ne peut pas imposer un ordre',()=>{
 test('un changement de part ou de groupe change l’empreinte de la liste',async()=>{
  const s=fixture(),before=await listHash(drawList(s,s.cycles[0]));
  s.members[3].groups=[9];assert.notEqual(await listHash(drawList(s,s.cycles[0])),before);
- s.members[3].groups=[];assert.throws(()=>drawList(s,s.cycles[0]),/Groupe/);assert.ok(drawList(s,s.cycles[0],true));
+ s.members[3].groups=[];assert.throws(()=>drawList(s,s.cycles[0]),/Catégorie/);assert.ok(drawList(s,s.cycles[0],true));
 });
 test('tous les écrans calculent le même rang à la même heure',()=>{
  const at='2026-07-04T21:00:00Z',t0=Date.parse(at);

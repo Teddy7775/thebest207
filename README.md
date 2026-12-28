@@ -64,7 +64,7 @@ Le bloc **Décisions du bureau** centralise les changements de durée, les permu
 
 Le centre de commande est la page d’accueil du bureau. Il regroupe le calendrier, les tâches, le suivi des engagements et les contrôles de clôture. Les membres conservent leur portail individuel.
 
-1. Préparer le cycle suivant, vérifier les participants, les parts et les groupes. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
+1. Préparer le cycle suivant, vérifier les catégories, les participants et leur nombre de noms. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
 2. Clôturer les séances et rapprocher les opérations du cycle précédent. La présidence peut alors archiver ce cycle.
 3. La présidence ouvre la dernière préparation enregistrée et approuve les règles. Toute correction du cycle provisoire impose une nouvelle validation.
 4. Effectuer le tirage à partir de l’AGE d’ouverture. Les pages lisent le même registre et la même grille de montants. Les simulations et les prévisions ne créent pas de recettes.
@@ -174,14 +174,33 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   l’adresse de la présidence, en minuscules.
 - RESEND_API_URL remplace l’adresse du service d’envoi pour les essais locaux.
 
+### Catégories, participants et rapport du tirage (lib/enrollment.ts, lib/draw-report.ts)
+
+- La préparation du cycle suit quatre étapes : calendrier, catégories, participants,
+  vérification. Le bureau nomme de 1 à 9 catégories, dans l’ordre du tirage, puis classe
+  chaque nom. Une personne peut avoir plusieurs noms dans des catégories différentes.
+- Les noms se saisissent ou se collent depuis Excel, une personne par ligne. Un membre
+  existant est reconnu malgré la casse, les accents et l’ordre des mots. Un nouveau
+  membre entre au registre avec l’enregistrement ; son e-mail peut être ajouté plus tard.
+- Une préparation incomplète s’enregistre. Le cycle ne s’ouvre pas tant qu’un nom reste
+  sans catégorie. Les catégories du cycle précédent sont reprises.
+- Calendrier proposé : une séance tous les 14 jours, chaque AGE à la place d’une tontine
+  (grand remboursement et collecte GOLD par membre, et non par nom).
+- /tirage/rapport présente le résultat par catégorie, le calendrier des bénéficiaires, les
+  sommes prévues et les signatures. Il s’imprime, s’enregistre en PDF et s’exporte en CSV.
+  Après une permutation, le résultat du jour reste affiché et le calendrier suit l’ordre
+  actuel. Aucune coordonnée personnelle n’y figure.
+- Les membres voient ce rapport après un tirage en direct. Après un tirage en un clic, il
+  reste réservé au bureau.
+
 ### Tirage en direct (/tirage, lib/live-draw.ts, app/api/draw)
 
 - Chaque membre connecté ouvre /tirage sur son téléphone, dans la salle ou à distance.
   /tirage?ecran=1 est l’écran central : QR code, présence, puis rangs en grand.
-- À l’ouverture, le serveur fige la liste (parts, groupes, dates) et publie l’empreinte
+- À l’ouverture, le serveur fige la liste (noms, catégories, dates) et publie l’empreinte
   SHA-256 de son secret. Chaque membre ajoute un mot ou un nombre, une seule fois.
   L’ordre se calcule à partir de la liste, du secret et de toutes les participations.
-- Les groupes de priorité et la trésorerie par séance restent respectés. Un membre qui
+- L’ordre des catégories et la trésorerie par séance restent respectés. Un membre qui
   n’a pas participé garde son rang dans le tirage. Le bureau peut saisir la
   participation d’une personne sans téléphone ; la preuve indique qui l’a saisie.
 - Après le tirage, chaque téléphone peut refaire le calcul et télécharger la preuve. Un

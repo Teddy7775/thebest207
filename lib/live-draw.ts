@@ -1,4 +1,5 @@
 import {assignTurns} from './tontine.ts';
+import type {Category} from './enrollment.ts';
 import {ordinary} from './beneficiary-order.ts';
 import {check,cycleParticipants,type Cycle,type Session,type State} from './domain.ts';
 
@@ -9,8 +10,8 @@ import {check,cycleParticipants,type Cycle,type Session,type State} from './doma
 export type DrawTicket={ticket:string;memberId:string;weight:number;group:number};
 export type DrawList={cycleId:string;rounds:string[];tickets:DrawTicket[]};
 export type Contribution={memberId:string;value:string;by:string};
-export type Rank={rank:number;memberId:string;weight:number;date:string};
-export type DrawProof={format:'thebest237-draw-v1';id:string;rehearsal:boolean;cycle:string;openedAt:string;drawnAt:string;list:DrawList;listHash:string;commitment:string;secret:string;contributions:Contribution[];attempt:number;ranks:Rank[];names:Record<string,string>;cancelled:{at:string;by:string;reason:string}[]};
+export type Rank={rank:number;group:number;memberId:string;weight:number;date:string};
+export type DrawProof={format:'thebest237-draw-v1';id:string;rehearsal:boolean;cycle:string;openedAt:string;drawnAt:string;list:DrawList;listHash:string;commitment:string;secret:string;contributions:Contribution[];attempt:number;ranks:Rank[];names:Record<string,string>;categories?:Category[];cancelled:{at:string;by:string;reason:string}[]};
 export const REVEAL_DELAY=6000,REVEAL_STEP=3000,MIN_CONTRIBUTIONS=2;
 
 export async function sha256(value:string){
@@ -24,7 +25,7 @@ export function drawList(s:State,cycle:Cycle,rehearsal=false):DrawList{
   const list:DrawTicket[]=[];
   for(let left=Math.round(m.shares*100),i=0;left>0;i++,left-=100){
    const group=m.groups[i]??(rehearsal?9:0);
-   check(group>=1&&group<=9,'Groupe de priorité manquant pour '+m.name+'.','Missing priority group for '+m.name+'.');
+   check(group>=1&&group<=9,'Catégorie manquante pour '+m.name+'.','Missing category for '+m.name+'.');
    list.push({ticket:`${cycle.id}:${m.id}:${i+1}`,memberId:m.id,weight:Math.min(100,left)/100,group});
   }
   return list;
@@ -45,7 +46,7 @@ export async function resolveDraw(list:DrawList,secret:string,contributions:Cont
   const rounds=list.rounds.map(date=>({date,beneficiaries:[]}) as unknown as Session);
   if(!assignTurns(rounds,tickets))continue;
   let rank=0;
-  return {attempt,tickets,ranks:rounds.flatMap(x=>x.beneficiaries.map(b=>({rank:++rank,memberId:b.memberId,weight:b.weight,date:x.date})))};
+  return {attempt,tickets,ranks:rounds.flatMap(x=>x.beneficiaries.map(b=>({rank:++rank,group:(b as unknown as DrawTicket).group,memberId:b.memberId,weight:b.weight,date:x.date})))};
  }
  check(false,'Tirage impossible : vérifiez les engagements et la trésorerie par séance.','Cannot schedule turns: review commitments and cash available per meeting.');
  throw Error('unreachable');

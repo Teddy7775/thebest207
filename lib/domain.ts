@@ -1,6 +1,7 @@
 import {CHARTER,interestFor,withheldFee} from './charter.ts';
 import {byEmail,changeLoginEmail,stripPrivateFields,canManageIdentity} from './access-control.ts';
 import {swapImpact} from './coordination.ts';
+import {cleanCategories,sameName,MAX_CATEGORIES,type Category} from './enrollment.ts';
 import {alignImportedTurns,assignTurns,payoutIssue,meetingTontine} from './tontine.ts';
 import {byTurn,ordinary,orderLocked,turns,type Turn} from './beneficiary-order.ts';
 import {ageAttendance,type AgeCalls} from './age-attendance.ts';
@@ -13,13 +14,13 @@ import { applyCreditAction,requireCredit,creditAssessment } from './credit.ts';
 export type Role='president'|'treasurer'|'secretary'|'censor'|'auditor'|'financial_secretary'|'investment_director'|'member';
 export type Member={id:string;accessSuspended?:boolean;accountLinked?:boolean;memberCode?:string;sourceKey?:string;sourceMemberId?:string;sourceEmail?:string;firstSeen?:string;phone?:string;accessVerified?:boolean;name:string;email:string;userId?:string;role:Role;shares:number;groups:number[];active:boolean;completedCycles:number;joined:string;docs:boolean;consent:boolean};
 export type Session={id:string;date:string;type:'ordinary'|'age';status:'planned'|'closed';notes:string;decisions?:{id:string;text:string;ownerId:string;due:string;status:'open'|'done';createdAt:string;updatedAt:string}[];attendance:Record<string,{status:string;arrival:string;reason:string;calls?:AgeCalls}>;beneficiaries:{memberId:string;weight:number;ticket:string}[];report?:any};
-export type Cycle={sheetReference?:{through:string;rows:Entry[]};callOrder?:Turn[];orderSheet?:string;takeover?:{source:string;asOf:string;at:string;validated:boolean;tontineReview?:boolean};participants?:{memberId:string;shares:number;groups:number[]}[];id:string;name:string;start:string;end:string;amount:number;status:'draft'|'active'|'closed';sessions:Session[];drawn:boolean;drawAt?:string;drawProof?:string;rulesAccepted:boolean};
+export type Cycle={categories?:Category[];drawResult?:{rank:number;memberId:string;weight:number;group:number;date:string}[];drawBy?:string;sheetReference?:{through:string;rows:Entry[]};callOrder?:Turn[];orderSheet?:string;takeover?:{source:string;asOf:string;at:string;validated:boolean;tontineReview?:boolean};participants?:{memberId:string;shares:number;groups:number[]}[];id:string;name:string;start:string;end:string;amount:number;status:'draft'|'active'|'closed';sessions:Session[];drawn:boolean;drawAt?:string;drawProof?:string;rulesAccepted:boolean};
 export type Entry={late?:boolean;payoutMethod?:'cash'|'bank_transfer';paidOn?:string;id:string;at:string;date:string;cycleId:string;sessionId?:string;obligationSessionId?:string;memberId?:string;kind:string;account:string;amount:number;memo:string;actor:string;loanId?:string;relatedId?:string};
 export type Loan={late?:LateCharge[];latePaid?:number;savingsFinanced?:number;interestMode?:'withheld'|'added';withheldInterest?:number;netDisbursed?:number;cycleId?:string;previousLoanId?:string;renewedTo?:string;carriedInterest?:number;renewal?:{status:'pending'|'approved'|'rejected';requestedBy:string;at:string;paid:number;due:string;principal:number;carry:number;newInterest:number;basis:'principal'|'total';reference:string;approvedBy?:string};requestedPrincipal?:number;approvedAt?:string;id:string;memberId:string;principal:number;interest:number;due:string;paid:number;status:'pending'|'active'|'paid'|'rejected'|'renewed';createdBy:string;approvedBy?:string;createdAt:string;weights:{id:string;amount:number}[];distributed:boolean;security:string};
 export type Fine={id:string;memberId:string;sessionId?:string;reason:string;amount:number;paid:number;due:string;doubled:boolean;waived:boolean};
 export type Proposal={payoutMethod?:'cash'|'bank_transfer';paidOn?:string;id:string;memberId:string;amount:number;account:string;kind:string;memo:string;createdBy:string;status:'pending'|'approved'|'rejected';createdAt:string;sessionId?:string;category?:string};
 export type Notice={category?:'news'|'announcement'|'personal';id:string;to:string[];subject:string;body:string;channel:'inapp'|'email';status:'draft'|'published'|'queued'|'sent'|'failed'|'sending';at:string;scheduledFor:string;readBy:string[];error?:string;providerId?:string};
-export type CycleInput={name:string;start:string;end:string;amount:number;ageDates:string[];participants:NonNullable<Cycle['participants']>};
+export type CycleInput={name:string;start:string;end:string;amount:number;ageDates:string[];participants:NonNullable<Cycle['participants']>;categories?:Category[]};
 export type CyclePlan=CycleInput&{id:string;updatedAt:string;updatedBy:string;reference:string};
 export type State={dossiers?:Dossier[];defaults?:DefaultCase[];cyclePlan?:CyclePlan;goldBases?:import('./gold-operations').GoldBasis[];goldSettlements?:import('./gold-operations').GoldSettlement[];adminAccessRequests?:{id:string;memberId:string;role:Role;reason:string;status:'pending'|'approved'|'rejected';at:string;decidedBy?:string}[];sourceCorrections?:import('./sources/corrections').SourceCorrection[];creditPolicy?:import('./credit').CreditPolicy;creditVerifications?:import('./credit').CreditVerification[];loanIntentions?:import('./credit').LoanIntention[];sourceCycleId?:string;sourcePayouts?:{memberId:string;cycleId:string;date:string;amount:number}[];admissions?:import('./admissions').Admission[];sourceVersion?:string;sourceReviews?:Record<string,{by:string;at:string;note:string}>;payments?:import('./payments/model').Payment[];members:Member[];cycles:Cycle[];entries:Entry[];loans:Loan[];fines:Fine[];proposals:Proposal[];notices:Notice[];audit:{id:string;at:string;actor:string;action:string;detail:string}[];processed:string[];settings:{timezone:string;goldPerAge:number;ageCount:number;distributionAccepted:boolean;sourceImported:boolean;lateInterest?:LateRule;loanFunding?:{source:'gold'|'savings';reference:string;by:string;at:string}};archiveIndex:{id:string;name:string;at:string}[]};
 export const roles:Role[]=['president','treasurer','secretary','censor','auditor','financial_secretary','investment_director','member'];
@@ -103,7 +104,8 @@ function repayBase(s:State,actor:Member,now:string,l:Loan,amount:number,data:{se
 }
 function addFine(s:State,m:Member,sessionId:string|undefined,reason:string,amount:number,day:string){s.fines.push({id:uid(),memberId:m.id,sessionId,reason,amount,paid:0,due:monthAdd(day,1),doubled:false,waived:false});}
 // A future plan is kept out of cycles until the previous one has been archived.
-export function validateCycle(s:State,p:any,editingId?:string){
+// A plan may be saved while some names still have no category; it opens only once complete.
+export function validateCycle(s:State,p:any,editingId?:string,partial=false){
  const start=text(p.start,10);
  check(dateValid(start),'Date de début invalide.','Invalid start date.');
  const end=p.end?text(p.end,10):dateAdd(monthAdd(start,11),-1);
@@ -116,14 +118,35 @@ export function validateCycle(s:State,p:any,editingId?:string){
  const ageDates=[...p.ageDates];check(ageDates[0]===start&&ageDates[1]>start&&ageDates[2]>ageDates[1],'Les trois AGE doivent se suivre dans l’ordre des dates.','The three assemblies must be in chronological order.');const sessions=schedule(start,end,ageDates);
  const roster=p.participants??s.members.filter(m=>m.active).map(m=>({memberId:m.id,shares:m.shares,groups:m.groups}));
  check(Array.isArray(roster)&&roster.length>0&&roster.length<=s.members.length&&new Set(roster.map(x=>x?.memberId)).size===roster.length,'Sélectionnez au moins un membre, sans doublon.','Select at least one member, without duplicates.');
+ const categories=cleanCategories(p.categories),last=categories?.length??MAX_CATEGORIES;
  const participants=roster.map(x=>{
-  check(s.members.some(m=>m.id===x?.memberId&&m.active),'Membre inconnu ou inactif.','Unknown or inactive member.');
-  check(Number.isFinite(x.shares)&&validShares(x.shares)&&Array.isArray(x.groups)&&x.groups.length===Math.ceil(x.shares)&&x.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Vérifiez les parts et les groupes (1 à 9, un par nom).','Check shares and groups (1 to 9, one per share).');
+  const who=s.members.find(m=>m.id===x?.memberId&&m.active);check(who,'Membre inconnu ou inactif.','Unknown or inactive member.');
+  check(Number.isFinite(x.shares)&&validShares(x.shares)&&Array.isArray(x.groups)&&x.groups.length===Math.ceil(x.shares)&&x.groups.every((g:any)=>Number.isInteger(g)&&g>=0&&g<=last),'Vérifiez le nombre de noms et les catégories de '+who.name+'.','Check the number of names and the categories of '+who.name+'.');
+  check(partial||!x.groups.includes(0),'Choisissez une catégorie pour chaque nom de '+who.name+'.','Choose a category for each name of '+who.name+'.');
   check(Number.isSafeInteger(amount*x.shares),'Le tarif crée une fraction de centime.','Shares must be payable in whole cents.');
   return {memberId:x.memberId,shares:x.shares,groups:[...x.groups]};
  });
- const input:CycleInput={start,end,name,amount,ageDates,participants};
+ const input:CycleInput={start,end,name,amount,ageDates,participants,...(categories?{categories}:{})};
  return {input,sessions};
+}
+// People typed in while preparing the cycle join the registry with it, in one
+// save: leaving the page without saving creates nobody.
+function enrollNew(s:State,p:any,day:string){
+ if(!p.newMembers?.length)return p;
+ check(Array.isArray(p.newMembers)&&s.members.length+p.newMembers.length<=250,'Limite de 250 membres atteinte.','250-member limit reached.');
+ const ids=new Map<string,string>();
+ for(const v of p.newMembers){
+  const name=text(v?.name,100),email=String(v?.email||'').trim().toLowerCase();
+  check(!s.members.some(m=>sameName(m.name,name)),'Un membre porte déjà ce nom : '+name+'. Choisissez-le dans la liste ou précisez le nom.','A member already has this name: '+name+'. Pick them from the list or make the name more specific.');
+  ids.set(String(v.key),addMember(s,{name,email,phone:v.phone,shares:1,groups:[1]},day).id);
+ }
+ return {...p,participants:p.participants?.map((x:any)=>ids.has(x?.memberId)?{...x,memberId:ids.get(x.memberId)}:x)};
+}
+// The address can wait: without one, the member simply cannot sign in yet.
+function addMember(s:State,p:any,day:string){
+ const email=String(p.email||'').trim().toLowerCase();check(!email||email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!s.members.some(m=>m.email===email),'E-mail invalide ou déjà inscrit : '+email,'Invalid or duplicate email: '+email);
+ const m:Member={id:uid(),memberCode:'TB237-'+String(Math.max(0,...s.members.map(m=>Number((m.memberCode||'').split('-')[1]||0)),...(s.admissions||[]).filter(r=>!r.existingCode).map(r=>Number(r.memberCode.split('-')[1]||0)))+1).padStart(5,'0'),accessVerified:false,name:text(p.name,100),email,phone:String(p.phone||'').trim().slice(0,40),role:'member',shares:p.shares,groups:p.groups,active:true,completedCycles:Math.max(0,Math.min(100,Math.floor(Number(p.completedCycles)||0))),joined:day,docs:false,consent:!!p.consent};
+ s.members.push(m);return m;
 }
 export function editableCycle(s:State,c:Cycle){
  const ids=new Set(c.sessions.map(x=>x.id));
@@ -163,7 +186,7 @@ export function drawableCycle(s:State,actor:Member,now:string){
 function applyDraw(s:State,actor:Member,tickets:DrawnTicket[],now:string,proof?:unknown){
  const cycle=drawableCycle(s,actor,now),sessions=ordinary(cycle);
  check(assignTurns(sessions,tickets),'Tirage impossible : vérifiez les engagements et la trésorerie par séance.','Cannot schedule turns: review commitments and cash available per meeting.');
- cycle.participants=cycleParticipants(s,cycle).map(m=>({memberId:m.id,shares:m.shares,groups:[...m.groups]}));cycle.drawn=true;cycle.drawAt=now;cycle.drawProof=JSON.stringify(proof??tickets.map(t=>({ticket:t.ticket,memberId:t.memberId,group:t.group,weight:t.weight})));cycle.status='active';
+ cycle.participants=cycleParticipants(s,cycle).map(m=>({memberId:m.id,shares:m.shares,groups:[...m.groups]}));cycle.drawn=true;cycle.drawAt=now;cycle.drawBy=actor.name;let rank=0;cycle.drawResult=sessions.flatMap(x=>x.beneficiaries.map(b=>({rank:++rank,memberId:b.memberId,weight:b.weight,group:tickets.find(t=>t.ticket===b.ticket)!.group,date:x.date})));cycle.drawProof=JSON.stringify(proof??tickets.map(t=>({ticket:t.ticket,memberId:t.memberId,group:t.group,weight:t.weight})));cycle.status='active';
  sessions.forEach(x=>x.beneficiaries.forEach(b=>s.notices.push({id:uid(),to:[b.memberId],subject:'Votre tour de tontine / Your tontine turn',body:`Votre tour est prévu le ${x.date}. Merci de vérifier vos pièces auprès du bureau. / Your turn is scheduled for ${x.date}. Please check your documents with the committee.`,channel:'inapp',status:'queued',at:now,scheduledFor:dateAdd(x.date,-14),readBy:[]})));
 }
 // Records the result of a live draw. Not reachable from a client payload: the
@@ -251,11 +274,10 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'reviewSource':{permitted(actor,['president','treasurer','financial_secretary','investment_director']);check(/^[a-f0-9]{16}$/.test(p.id),'Référence invalide.','Invalid reference.');s.sourceReviews=s.sourceReviews||{};s.sourceReviews[p.id]={by:actor.id,at:now,note:text(p.note,1000)};break;}
  case 'addMember': {
   permitted(actor,office);check(s.members.length<250,'Limite de 250 membres atteinte.','250-member limit reached.');
-  const email=text(p.email,254).toLowerCase();check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!s.members.some(m=>m.email===email),'E-mail invalide ou déjà inscrit.','Invalid or duplicate email.');
   if(cycle&&!cycle.participants)cycle.participants=s.members.filter(m=>m.active).map(m=>({memberId:m.id,shares:m.shares,groups:m.groups}));
   const shares=Number(p.shares);check(validShares(shares),'De 0,01 à 20 parts, deux décimales maximum.','Use 0.01 to 20 shares, up to two decimals.');
-  const groups=p.groups||Array.from({length:Math.ceil(shares)},()=>6);check(groups.length===Math.ceil(shares)&&groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes de tirage invalides.','Invalid draw groups.');
-  s.members.push({id:uid(),memberCode:'TB237-'+String(Math.max(0,...s.members.map(m=>Number((m.memberCode||'').split('-')[1]||0)),...(s.admissions||[]).filter(r=>!r.existingCode).map(r=>Number(r.memberCode.split('-')[1]||0)))+1).padStart(5,'0'),accessVerified:false,name:text(p.name,100),email,role:'member',shares,groups,active:true,completedCycles:Math.max(0,Math.min(100,Math.floor(Number(p.completedCycles)||0))),joined:day,docs:false,consent:!!p.consent});break;
+  const groups=p.groups||Array.from({length:Math.ceil(shares)},()=>1);check(groups.length===Math.ceil(shares)&&groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes de tirage invalides.','Invalid draw groups.');
+  addMember(s,{...p,shares,groups},day);break;
  }
  case 'reactivateMember':{permitted(actor,['president','secretary']);const m=s.members.find(m=>m.id===p.id);check(m&&!m.active,'Membre déjà actif ou inconnu.','Member already active or unknown.');text(p.reason,500);m.active=true;break;}
  case 'updateMember':{
@@ -263,12 +285,12 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   if(m.role!==p.role){check(m.role!=='president'&&p.role!=='president'&&!m.accessSuspended,'Changement de présidence ou compte suspendu.','Presidency change or suspended account.',403);check(p.confirm===true,'Confirmez le changement de rôle.','Confirm the role change.');text(p.reason,500);}
   check(roles.includes(p.role),'Rôle invalide.','Invalid role.');m.role=p.role;m.docs=!!p.docs;m.consent=!!p.consent;
   if(p.shares!==undefined&&Number(p.shares)!==m.shares){check(!cycle?.drawn,'Noms figés après tirage.','Shares locked after draw.');const v=Number(p.shares);check(validShares(v),'Nombre de noms invalide.','Invalid number of shares.');m.shares=v;}
-  if(p.groups&&JSON.stringify(p.groups)!==JSON.stringify(m.groups)){check(!cycle?.drawn,'Groupes figés après tirage.','Groups locked after draw.');check(p.groups.length===Math.ceil(m.shares)&&p.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=9),'Groupes invalides.','Invalid groups.');m.groups=p.groups;}if(cycle&&!cycle.drawn&&cycle.participants){const part=cycle.participants.find(p=>p.memberId===m.id);const old=original.members.find(v=>v.id===m.id)!;if(part&&(old.shares!==m.shares||JSON.stringify(old.groups)!==JSON.stringify(m.groups))){check(editableCycle(s,cycle),'Engagements verrouillés.','Commitments locked.');check(m.groups.length===Math.ceil(m.shares)&&Number.isSafeInteger(cycle.amount*m.shares),'Engagement ou groupes invalides.','Invalid contribution or groups.');part.shares=m.shares;part.groups=[...m.groups];cycle.rulesAccepted=false;s.settings.distributionAccepted=false;}}break;
+  if(p.groups&&JSON.stringify(p.groups)!==JSON.stringify(m.groups)){check(!cycle?.drawn,'Groupes figés après tirage.','Groups locked after draw.');check(p.groups.length===Math.ceil(m.shares)&&p.groups.every((g:any)=>Number.isInteger(g)&&g>=1&&g<=(cycle?.categories?.length??9)),'Catégories invalides.','Invalid groups.');m.groups=p.groups;}if(cycle&&!cycle.drawn&&cycle.participants){const part=cycle.participants.find(p=>p.memberId===m.id);const old=original.members.find(v=>v.id===m.id)!;if(part&&(old.shares!==m.shares||JSON.stringify(old.groups)!==JSON.stringify(m.groups))){check(editableCycle(s,cycle),'Engagements verrouillés.','Commitments locked.');check(m.groups.length===Math.ceil(m.shares)&&Number.isSafeInteger(cycle.amount*m.shares),'Engagement ou groupes invalides.','Invalid contribution or groups.');part.shares=m.shares;part.groups=[...m.groups];cycle.rulesAccepted=false;s.settings.distributionAccepted=false;}}break;
  }
  case 'saveCyclePlan':{
   permitted(actor,office);
   check((p.planId||null)===(s.cyclePlan?.id||null),'Préparation modifiée : rechargez.','Plan changed: refresh.',409);
-  const {input}=validateCycle(s,p);
+  const {input}=validateCycle(s,enrollNew(s,p,day),undefined,true);
   check(!s.cyclePlan||s.cyclePlan.start===input.start||!s.loans.some(l=>['pending','active'].includes(l.status)&&(l.due===s.cyclePlan!.start||l.renewal?.due===s.cyclePlan!.start)),'Échéance de prêt liée à cette ouverture.','Loan linked to this opening date.');
   s.cyclePlan={...input,id:uid(),updatedAt:now,updatedBy:actor.id,reference:text(p.reference,500)};
   break;
@@ -293,7 +315,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'editDraftCycle':{
   permitted(actor,['president']);
   check(cycle&&cycle.id===p.id&&editableCycle(s,cycle),'Les opérations ou le tirage verrouillent ce cycle.','Activity or the draw has locked this cycle.',409);
-  const {input,sessions}=validateCycle(s,p,cycle.id);
+  const {input,sessions}=validateCycle(s,enrollNew(s,p,day),cycle.id);
   text(p.reference,500);
   const {ageDates,...config}=input;
   check(cycle.start===config.start||!s.loans.some(l=>l.status==='active'&&l.due===cycle.start),'Échéance liée à cette ouverture.','Loan linked to this opening date.');
@@ -505,7 +527,7 @@ export function visibleState(s:State,actor:Member):State{
  const copy:State=structuredClone(s);for(const c of copy.cycles)delete c.sheetReference;if(actor.role!=='secretary')delete copy.cyclePlan;copy.goldBases=(copy.goldBases||[]).filter(b=>!b.pending&&!b.rejected&&b.memberId===actor.id);copy.goldSettlements=[];copy.defaults=(copy.defaults||[]).filter(d=>d.memberId===actor.id&&d.status==='confirmed'&&!['secretary','censor'].includes(actor.role));copy.sourceCorrections=(copy.sourceCorrections||[]).filter(v=>v.memberId===actor.id);copy.adminAccessRequests=(copy.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);copy.audit=[];copy.processed=[];copy.admissions=actor.role==='secretary'?(copy.admissions||[]).filter(a=>a.status==='pending').map(a=>({...a,userId:''})):[];copy.sourceReviews={};copy.creditVerifications=(copy.creditVerifications||[]).filter(v=>v.memberId===actor.id);copy.loanIntentions=(copy.loanIntentions||[]).filter(v=>v.memberId===actor.id).map(i=>({...i,assessment:{...i.assessment,fundLimit:null}}));copy.sourcePayouts=(copy.sourcePayouts||[]).filter(p=>p.memberId===actor.id);copy.payments=(copy.payments||[]).filter(p=>p.memberId===actor.id);
  if(actor.role==='secretary'){copy.entries=[];copy.loans=[];copy.fines=[];copy.proposals=[];copy.cycles.forEach(c=>c.sessions.forEach(x=>{if(x.report)x.report=undefined;}));return copy;}
  if(actor.role==='censor'){copy.members=copy.members.map(m=>({...m,email:m.id===actor.id?m.email:'',sourceEmail:undefined,phone:m.id===actor.id?m.phone:undefined,userId:undefined,docs:false,consent:false}));copy.entries=[];copy.loans=[];copy.proposals=[];copy.notices=copy.notices.filter(n=>n.to.includes(actor.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=day);copy.cycles.forEach(c=>c.sessions.forEach(x=>{x.report=undefined;}));return copy;}
- copy.members=copy.members.filter(m=>m.id===actor.id);copy.entries=copy.entries.filter(e=>e.memberId===actor.id);copy.loans=copy.loans.filter(l=>l.memberId===actor.id).map(l=>({...l,weights:[],savingsFinanced:undefined}));copy.fines=copy.fines.filter(f=>f.memberId===actor.id);copy.proposals=copy.proposals.filter(p=>p.memberId===actor.id);copy.notices=copy.notices.filter(n=>n.to.includes(actor.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=day).map(n=>({...n,to:[actor.id],readBy:n.readBy.filter(id=>id===actor.id)}));copy.cycles.forEach(c=>{c.callOrder=turns(c).filter(t=>t.memberId===actor.id);c.participants=c.participants?.filter(p=>p.memberId===actor.id);c.drawProof=undefined;c.sessions.forEach(x=>{x.notes='';x.decisions=[];x.report=undefined;x.attendance=Object.fromEntries(Object.entries(x.attendance).filter(([id])=>id===actor.id));x.beneficiaries=x.beneficiaries.filter(b=>b.memberId===actor.id);});});return copy;
+ copy.members=copy.members.filter(m=>m.id===actor.id);copy.entries=copy.entries.filter(e=>e.memberId===actor.id);copy.loans=copy.loans.filter(l=>l.memberId===actor.id).map(l=>({...l,weights:[],savingsFinanced:undefined}));copy.fines=copy.fines.filter(f=>f.memberId===actor.id);copy.proposals=copy.proposals.filter(p=>p.memberId===actor.id);copy.notices=copy.notices.filter(n=>n.to.includes(actor.id)&&['published','sent'].includes(n.status)&&n.scheduledFor<=day).map(n=>({...n,to:[actor.id],readBy:n.readBy.filter(id=>id===actor.id)}));copy.cycles.forEach(c=>{c.callOrder=turns(c).filter(t=>t.memberId===actor.id);c.participants=c.participants?.filter(p=>p.memberId===actor.id);c.drawProof=undefined;c.drawResult=undefined;c.drawBy=undefined;c.sessions.forEach(x=>{x.notes='';x.decisions=[];x.report=undefined;x.attendance=Object.fromEntries(Object.entries(x.attendance).filter(([id])=>id===actor.id));x.beneficiaries=x.beneficiaries.filter(b=>b.memberId===actor.id);});});return copy;
 }
 // Compaction preserves every accounting balance; immutable full snapshots remain in yearly archives.
 export function compactState(original:State):State{return structuredClone(original);}
