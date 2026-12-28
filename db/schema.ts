@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const communities = sqliteTable('communities', {
  id: text('id').primaryKey(), owner: text('owner').notNull(), state: text('state').notNull(),
  version: integer('version').notNull().default(0), updatedAt: text('updated_at').notNull(),
@@ -13,3 +13,15 @@ export const ledgerEntries = sqliteTable('ledger_entries', {
  cents:integer('cents').notNull(), day:text('day').notNull(), revision:integer('revision').notNull(),
  source:text('source'), data:text('data').notNull()
 });
+
+// One live draw at a time: `active` is 1 or null. Contributions have their own
+// table so that every phone can write at once without a version conflict.
+export const draws = sqliteTable('draws', {
+ id:text('id').primaryKey(), cycle:text('cycle').notNull(), status:text('status').notNull(),
+ rehearsal:integer('rehearsal').notNull(), active:integer('active'), secret:text('secret').notNull(),
+ data:text('data').notNull(), proof:text('proof'), revealAt:text('reveal_at'), createdAt:text('created_at').notNull()
+},t=>[uniqueIndex('draws_active').on(t.active)]);
+export const drawContributions = sqliteTable('draw_contributions', {
+ draw:text('draw').notNull(), member:text('member').notNull(), value:text('value').notNull(),
+ author:text('author').notNull(), at:text('at').notNull()
+},t=>[primaryKey({columns:[t.draw,t.member]})]);

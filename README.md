@@ -15,7 +15,7 @@ La feuille distingue séance active et simulation, avec saisie des cotisations e
 
 ## Version 20 · Journal des opérations et clôture
 
-Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer le schéma SQL 0001 après le schéma initial avant utilisation.
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer les schémas SQL 0001 puis 0002 après le schéma initial avant utilisation.
 
 ## Version 19 · Report de séance
 
@@ -87,7 +87,7 @@ pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique les migrations 0000 et 0001 à une base D1 locale vierge ;
+La commande **db:local** applique les migrations 0000, 0001 et 0002 à une base D1 locale vierge ;
 ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
 http://localhost:5173. Choisir la démonstration ou se connecter localement avec
 l’identité de développement simulée. La première initialisation crée la présidence.
@@ -149,6 +149,25 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   la suivante. La présidence active la règle avec la référence du vote en AGE ; les
   trimestres commencés avant l’activation ne sont pas comptés. Un paiement règle
   d’abord la dette d’origine, puis les intérêts de retard.
+
+### Tirage en direct (/tirage, lib/live-draw.ts, app/api/draw)
+
+- Chaque membre connecté ouvre /tirage sur son téléphone, dans la salle ou à distance.
+  /tirage?ecran=1 est l’écran central : QR code, présence, puis rangs en grand.
+- À l’ouverture, le serveur fige la liste (parts, groupes, dates) et publie l’empreinte
+  SHA-256 de son secret. Chaque membre ajoute un mot ou un nombre, une seule fois.
+  L’ordre se calcule à partir de la liste, du secret et de toutes les participations.
+- Les groupes de priorité et la trésorerie par séance restent respectés. Un membre qui
+  n’a pas participé garde son rang dans le tirage. Le bureau peut saisir la
+  participation d’une personne sans téléphone ; la preuve indique qui l’a saisie.
+- Après le tirage, chaque téléphone peut refaire le calcul et télécharger la preuve. Un
+  tirage annulé reste mentionné, avec son motif, dans la preuve du suivant.
+- La répétition suit le même déroulement sans modifier le cycle.
+- Limite : une personne ayant accès à la base de données peut lire le secret avant la
+  fin. Garder cet accès hors du bureau qui conduit le tirage.
+- Le tirage en un clic du centre de commande reste disponible en secours. Il ne produit
+  pas de preuve vérifiable.
+- La migration 0002 crée les tables draws et draw_contributions.
 
 ### Dossiers du bureau (lib/dossiers.ts, app/api/dossiers)
 

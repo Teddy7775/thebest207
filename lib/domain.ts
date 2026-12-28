@@ -2,7 +2,7 @@ import {CHARTER,interestFor,withheldFee} from './charter.ts';
 import {stripPrivateFields,canManageIdentity} from './access-control.ts';
 import {swapImpact} from './coordination.ts';
 import {alignImportedTurns,assignTurns,payoutIssue,meetingTontine} from './tontine.ts';
-import {byTurn,orderLocked,turns,type Turn} from './beneficiary-order.ts';
+import {byTurn,ordinary,orderLocked,turns,type Turn} from './beneficiary-order.ts';
 import {ageAttendance,type AgeCalls} from './age-attendance.ts';
 import {marketHolding,marketLiquidity,savingsReturned,savingsHolding,decideBasis,recordGoldBasis,settleGoldPeriod} from './gold-operations.ts';
 import {applyMeetingBatch,meetingSnapshot} from './meetings.ts';
@@ -147,6 +147,33 @@ export function closingChecks(s:State,c:Cycle){
   balance:s.entries.filter(e=>e.cycleId===c.id&&e.account==='tontine'&&['contribution','payout','deficit_advance'].includes(e.kind)).reduce((n,e)=>n+e.amount,0)
  };
 }
+type DrawnTicket={memberId:string;weight:number;ticket:string;group:number};
+function drawTickets(s:State,cycle:Cycle){
+ const tickets:DrawnTicket[]=[];
+ cycleParticipants(s,cycle).forEach(m=>{let remaining=m.shares;for(let i=0;remaining>0;i++){const weight=Math.min(1,remaining);tickets.push({memberId:m.id,weight,ticket:uid(),group:m.groups[i]});remaining=Math.round((remaining-weight)*100)/100;}});
+ return tickets;
+}
+export function drawableCycle(s:State,actor:Member,now:string){
+ const cycle=activeCycle(s),day=businessDay(now,s.settings.timezone);
+ permitted(actor,['president','secretary']);check(cycle&&cycle.status==='draft'&&!cycle.drawn&&!orderLocked(cycle)&&cycle.rulesAccepted,'Validez les règles du cycle avant le tirage unique.','Approve cycle rules before the one-time draw.');
+ check(cycleParticipants(s,cycle).some(m=>m.shares>0)&&cycle.sessions.filter(x=>x.type==='ordinary').length===TONTINE_ROUNDS&&cycle.sessions.filter(x=>x.type==='age').length===AGE_COUNT,'Le tirage exige 20 séances et 3 AGE.','The draw requires 20 ordinary meetings and 3 AGE.');
+ check(day>=cycle.start,'Le tirage a lieu à partir de l’AGE d’ouverture.','The draw takes place from the opening AGE.');
+ return cycle;
+}
+function applyDraw(s:State,actor:Member,tickets:DrawnTicket[],now:string,proof?:unknown){
+ const cycle=drawableCycle(s,actor,now),sessions=ordinary(cycle);
+ check(assignTurns(sessions,tickets),'Tirage impossible : vérifiez les engagements et la trésorerie par séance.','Cannot schedule turns: review commitments and cash available per meeting.');
+ cycle.participants=cycleParticipants(s,cycle).map(m=>({memberId:m.id,shares:m.shares,groups:[...m.groups]}));cycle.drawn=true;cycle.drawAt=now;cycle.drawProof=JSON.stringify(proof??tickets.map(t=>({ticket:t.ticket,memberId:t.memberId,group:t.group,weight:t.weight})));cycle.status='active';
+ sessions.forEach(x=>x.beneficiaries.forEach(b=>s.notices.push({id:uid(),to:[b.memberId],subject:'Votre tour de tontine / Your tontine turn',body:`Votre tour est prévu le ${x.date}. Merci de vérifier vos pièces auprès du bureau. / Your turn is scheduled for ${x.date}. Please check your documents with the committee.`,channel:'inapp',status:'queued',at:now,scheduledFor:dateAdd(x.date,-14),readBy:[]})));
+}
+// Records the result of a live draw. Not reachable from a client payload: the
+// order always comes from the server's own computation (app/api/draw).
+export function recordDraw(original:State,actorId:string,tickets:DrawnTicket[],proof:{id:string},now:string){
+ const s:State=structuredClone(original),actor=member(s,actorId);
+ applyDraw(s,actor,tickets,now,proof);
+ s.audit.push({id:uid(),at:now,actor:actor.id,action:'draw',detail:JSON.stringify({live:proof.id})});
+ return s;
+}
 export function applyAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
  if(action==='meetingBatch')return applyMeetingBatch(original,actorId,p,now);
  if(['setCreditPolicy','verifyCredit','loanIntention','reviewIntention'].includes(action))return applyCreditAction(original,actorId,action,p,now);
@@ -270,16 +297,8 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  }
  case 'acceptRules':permitted(actor,['president']);check(cycle&&cycle.status==='draft'&&!cycle.takeover,'Cycle en préparation requis.','Draft cycle required.');check(p.confirm===true,'Validation explicite requise.','Explicit confirmation required.');cycle.rulesAccepted=true;s.settings.distributionAccepted=true;break;
  case 'draw':{
-  permitted(actor,['president','secretary']);check(cycle&&cycle.status==='draft'&&!cycle.drawn&&!orderLocked(cycle)&&cycle.rulesAccepted,'Validez les règles du cycle avant le tirage unique.','Approve cycle rules before the one-time draw.');
-  const members=cycleParticipants(s,cycle),sessions=cycle.sessions.filter(x=>x.type==='ordinary');const total=members.reduce((a,m)=>a+m.shares,0);
-  check(total>0&&sessions.length===TONTINE_ROUNDS&&cycle.sessions.filter(x=>x.type==='age').length===AGE_COUNT,'Le tirage exige 20 séances et 3 AGE.','The draw requires 20 ordinary meetings and 3 AGE.');
-  check(day>=cycle.start,'Le tirage a lieu à partir de l’AGE d’ouverture.','The draw takes place from the opening AGE.');
-  let tickets: {memberId:string;weight:number;ticket:string;group:number}[]=[];
-  members.forEach(m=>{let remaining=m.shares;for(let i=0;remaining>0;i++){const weight=Math.min(1,remaining);tickets.push({memberId:m.id,weight,ticket:uid(),group:m.groups[i]});remaining=Math.round((remaining-weight)*100)/100;}});
-  tickets=Array.from({length:9},(_,g)=>secureShuffle(tickets.filter(t=>t.group===g+1))).flat();
-  check(assignTurns(sessions,tickets),'Tirage impossible : vérifiez les engagements et la trésorerie par séance.','Cannot schedule turns: review commitments and cash available per meeting.');
-  cycle.participants=members.map(m=>({memberId:m.id,shares:m.shares,groups:[...m.groups]}));cycle.drawn=true;cycle.drawAt=now;cycle.drawProof=JSON.stringify(tickets.map(t=>({ticket:t.ticket,memberId:t.memberId,group:t.group,weight:t.weight})));cycle.status='active';
-  sessions.forEach(x=>x.beneficiaries.forEach(b=>s.notices.push({id:uid(),to:[b.memberId],subject:'Votre tour de tontine / Your tontine turn',body:`Votre tour est prévu le ${x.date}. Merci de vérifier vos pièces auprès du bureau. / Your turn is scheduled for ${x.date}. Please check your documents with the committee.`,channel:'inapp',status:'queued',at:now,scheduledFor:dateAdd(x.date,-14),readBy:[]})));break;
+  const list=cycle?drawTickets(s,cycle):[];
+  applyDraw(s,actor,Array.from({length:9},(_,g)=>secureShuffle(list.filter(t=>t.group===g+1))).flat(),now);break;
  }
  case 'confirmRank':{
   permitted(actor,['president']);

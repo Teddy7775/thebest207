@@ -1,7 +1,7 @@
 'use client';
 import {canDecide} from '@/lib/dossiers';
 import React,{useMemo,useState} from 'react';
-import {ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search} from 'lucide-react';
+import {Dices,ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search} from 'lucide-react';
 import {activeCycle,cycleParticipants,closingChecks,editableCycle,type State,type Member,monthAdd,type Cycle} from '@/lib/domain';
 import {orderLocked,turns} from '@/lib/beneficiary-order';
 import {goldHolding} from '@/lib/gold-operations';
@@ -69,7 +69,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  ];
  return <div className="cc">
  <div className="cc-title"><div><p className="eyebrow">THEBEST237 / {t('BUREAU','COMMITTEE')}</p><h1>{t('Centre de commande','Command center')}</h1></div>
- <div className="cc-actions">{!demo&&<button className="button secondary" onClick={reload} disabled={busy}><RefreshCw size={16}/>{t('Actualiser','Refresh')}</button>}
+ <div className="cc-actions">{!demo&&<a className="button secondary" href="/tirage"><Dices size={16}/>{t('Tirage en direct','Live draw')}</a>}{!demo&&<button className="button secondary" onClick={reload} disabled={busy}><RefreshCw size={16}/>{t('Actualiser','Refresh')}</button>}
  {manage&&<button className="button primary" disabled={busy} onClick={()=>plan()}><Plus size={17}/>{planData?t('Modifier la préparation','Edit plan'):t('Préparer un cycle','Plan a cycle')}</button>}</div></div>
  <div className="cc-hero">
  <div><div className="cc-eyeline"><i/>{status}</div><h2>{title}</h2>

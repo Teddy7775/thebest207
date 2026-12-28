@@ -1,6 +1,6 @@
 'use client';
 import React,{useState} from 'react';
-import {CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
+import {Dices,CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
 import {EntrySafety} from './member-security';
 import AdmissionPanel from './admission-panel';
 import {activeCycle,businessDay,type State} from '@/lib/domain';
@@ -54,6 +54,7 @@ export function MemberAgenda({state,id,lang,go,full=false}:InSpace&{full?:boolea
  if(!full)return <section className="member-agenda panel padded">
   <div className="portal-links"><button className="button primary" onClick={()=>{const el=document.getElementById('loan-form');el?.scrollIntoView({block:'start',behavior:'smooth'});el?.querySelector('input')?.focus({preventScroll:true});}}><FileText size={17}/>{t('Demander un prêt','Request a loan')}</button>
   <button className="button secondary" onClick={()=>go('payments')}><Wallet size={17}/>{t('Payer','Pay')}</button>
+  <a className="button secondary" href="/tirage"><Dices size={17}/>{t('Tirage en direct','Live draw')}</a>
   <button className="button secondary" onClick={()=>go('messages')}><Newspaper size={17}/>{t('Actualités et annonces','News and announcements')}</button></div>
   <button className="agenda-next" onClick={()=>go('calendar')}><CalendarDays size={24}/><span>{t('Prochaine réunion','Next meeting')} · {c?.name}<strong>{next?(next.type==='age'?'AGE':'Tontine')+' · '+dateText(next.date,lang):t('Voir le calendrier','View calendar')}</strong></span><ChevronRight size={19}/></button>
   <h3>{t('Mes passages','My turns')}</h3><div className="my-ranks">{own.map(v=><span key={v.rank}>#{v.rank} · {dateText(v.date,lang)}{v.review&&<b> · {t('À confirmer','To verify')}</b>}</span>)}</div>
