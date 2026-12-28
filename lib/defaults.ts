@@ -2,6 +2,7 @@ import {goldHolding} from './gold-operations.ts';
 import {dueFor,payoutEntries} from './tontine.ts';
 import {ordinary} from './beneficiary-order.ts';
 import {activeCycle,balance,businessDay,cents,check,entry,outstanding,paidContribution,paidGold,repay,text,uid} from './domain.ts';
+import {addMessage,defaultDossier,jointPair,type Seizure} from './dossiers.ts';
 import type {Cycle,Member,Proposal,Role,State} from './domain.ts';
 
 // A default is recorded by the project director and one finance officer. The
@@ -132,18 +133,19 @@ export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:
  if(action==='declareDefault'){
   const m=s.members.find(m=>m.id===p.memberId);
   check(m&&m.id!==actor.id,'Un autre responsable doit constater ce défaut.','Another officer must record this default.',403);
+  const file=()=>{const d=list.at(-1)!;addMessage(s,actor,now,defaultDossier(s,actor,now,d),reference+' · '+usd(d.amount));};
   const open=list.filter(d=>d.memberId===m.id&&d.status!=='rejected'),base={id:uid(),memberId:m.id,status:'pending' as const,createdBy:actor.id,createdAt:now};
   const reference=text(p.reference,500);check(reference.length>=8,'Indiquez les relances faites et la référence de la décision.','State the reminders sent and the decision reference.');
   if(p.kind==='loan'){
    const l=s.loans.find(l=>l.id===p.loanId&&l.memberId===m.id);
    check(l&&l.status==='active'&&l.due<=day,'Prêt échu et non soldé requis.','An unpaid loan that is due is required.');
    check(!open.some(d=>d.loanId===l.id),'Défaut déjà enregistré pour ce prêt.','Default already recorded for this loan.',409);
-   list.push({...base,kind:'loan',loanId:l.id,amount:outstanding(l),reference});
+   list.push({...base,kind:'loan',loanId:l.id,amount:outstanding(l),reference});file();
   }else{
    check(p.kind==='contribution','Nature du défaut invalide.','Invalid default type.');
    const taken=new Set(open.flatMap(d=>d.items||[]).map(v=>v.sessionId)),rows=arrearsOf(s,m.id).filter(r=>r.kind==='contribution'&&!taken.has(r.sessionId));
    check(rows.length,'Aucune cotisation impayée de séance clôturée à constater.','No unpaid contribution from a closed meeting to record.');
-   list.push({...base,kind:'contribution',items:rows.map(({cycleId,sessionId})=>({cycleId,sessionId})),amount:rows.reduce((n,r)=>n+r.remaining,0),reference});
+   list.push({...base,kind:'contribution',items:rows.map(({cycleId,sessionId})=>({cycleId,sessionId})),amount:rows.reduce((n,r)=>n+r.remaining,0),reference});file();
   }
   return;
  }
@@ -153,10 +155,11 @@ export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:
   check(d.status==='pending'&&typeof p.approve==='boolean'&&p.confirm===true,'Décision explicite requise sur un dossier en attente.','Explicit decision on a pending case required.');
   if(p.approve){
    const first=s.members.find(m=>m.id===d.createdBy);
-   check(first&&first.id!==actor.id&&[first,actor].filter(m=>m.role==='investment_director').length===1&&[first,actor].some(m=>officers.includes(m.role)),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et un responsable financier du bureau.','A default requires two people: the project director and a committee finance officer.',403);
+   check(jointPair(first,actor),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et un responsable financier du bureau.','A default requires two people: the project director and a committee finance officer.',403);
    d.amount=defaultOutstanding(s,d);check(d.amount>0,'Cette dette est déjà réglée : rejetez le constat.','This debt is settled: reject the case.');
   }
   d.status=p.approve?'confirmed':'rejected';d.decidedBy=actor.id;d.decidedAt=now;
+  addMessage(s,actor,now,defaultDossier(s,actor,now,d),p.approve?'Défaut constaté / Default recorded · '+usd(d.amount):'Constat rejeté / Default rejected');
   if(!p.approve)return;
   const covered=d.kind==='contribution'?cover(s,actor,now,d):0;
   notify(s,d.memberId,now,'Défaut de paiement constaté / Payment default recorded',`Montant dû / Amount due: ${usd(d.amount)}.${covered?` Avance temporaire du bureau / Temporary committee advance: ${usd(covered)}.`:''} Votre tontine et votre GOLD peuvent être saisis pour régler cette dette. / Your tontine and GOLD may be seized to settle this debt.`);
@@ -169,18 +172,28 @@ export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:
   check(cover(s,actor,now,d)>0,'Rien à couvrir ou caisse du bureau vide.','Nothing to cover or committee fund empty.');return;
  }
  check(action==='seizeDefault'&&p.confirm===true,'Confirmation requise.','Confirmation required.');
- const amount=cents(p.amount),reference=text(p.reference,400);
+ // A seizure is a decision of the case file: it runs on the second signature.
+ const amount=cents(p.amount),reference=text(p.reference,400),file=defaultDossier(s,actor,now,d);
+ check(['gold','tontine'].includes(p.source),'Choisissez GOLD ou tontine.','Choose GOLD or tontine.');
+ check(!file.messages.some(m=>m.decision?.status==='pending'&&m.decision.seizure),'Une saisie attend déjà la seconde signature.','A seizure already awaits the second signature.',409);
+ // Try it on a copy, so an impossible seizure is refused now and not at signature.
+ executeSeizure(structuredClone(s),actor,now,d.id,{source:p.source,amount});
+ addMessage(s,actor,now,file,(p.source==='gold'?'Saisie sur GOLD / GOLD seizure':'Saisie sur tontine / Tontine seizure')+' · '+usd(amount)+' · '+reference,{status:'pending',seizure:{source:p.source,amount}});
+}
+export function executeSeizure(s:State,actor:Member,now:string,id:string,{source,amount}:Seizure){
+ const d=s.defaults?.find(d=>d.id===id),day=businessDay(now,s.settings.timezone);
+ check(d?.status==='confirmed'&&d.memberId!==actor.id,'Défaut constaté et non soldé requis.','A confirmed, unsettled default is required.');
+ const due=defaultOutstanding(s,d);
  check(amount<=due,'La saisie dépasse la dette restante.','Seizure exceeds the remaining debt.');
- if(p.source==='gold'){
+ if(source==='gold'){
   const held=goldHolding(s,d.memberId,day);
   check(held!==null,'Rapprochez d’abord le solde GOLD de ce membre.','Reconcile this member’s GOLD balance first.');
   check(amount<=held,'Le GOLD du membre est insuffisant.','Member GOLD is insufficient.');
-  entry(s,actor,now,{memberId:d.memberId,kind:'gold_seizure',account:'gold',amount:-amount,relatedId:seizure(d),memo:'Saisie sur GOLD / GOLD seizure · '+reference});
+  entry(s,actor,now,{memberId:d.memberId,kind:'gold_seizure',account:'gold',amount:-amount,relatedId:seizure(d),memo:'Saisie sur GOLD / GOLD seizure'});
   recover(s,actor,now,d,amount,'Saisie sur GOLD / GOLD seizure');
   check(balance(s,'gold')>=0&&balance(s,'savings')>=0,'Liquidités GOLD insuffisantes : le fonds est prêté. Saisissez un montant plus faible.','Not enough GOLD cash: the fund is lent out. Enter a smaller amount.');
   notify(s,d.memberId,now,'Saisie sur votre GOLD / GOLD seizure',`Montant / Amount: ${usd(amount)}. Reste dû / Still due: ${usd(defaultOutstanding(s,d))}.`);
  }else{
-  check(p.source==='tontine','Choisissez GOLD ou tontine.','Choose GOLD or tontine.');
   const others=holds(s,d.memberId).filter(v=>v.d.id!==d.id).reduce((n,v)=>n+v.amount,0);
   check(amount<=tontineEntitlement(s,d.memberId)-others,'Le bénéfice de tontine restant ne couvre pas cette saisie.','Remaining tontine payouts do not cover this seizure.');
   d.tontineHold=amount;

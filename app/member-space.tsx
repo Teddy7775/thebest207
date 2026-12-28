@@ -1,6 +1,6 @@
 'use client';
 import React,{useState} from 'react';
-import {CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,MessagesSquare} from 'lucide-react';
+import {CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
 import {EntrySafety} from './member-security';
 import AdmissionPanel from './admission-panel';
 import {activeCycle,businessDay,type State} from '@/lib/domain';
@@ -37,7 +37,7 @@ export function Join({lang,toggle,reload,signedOut,preview,error,loading,explore
 
 export function MemberShell({privacy,lang,toggle,reload,state,id,go,page,children}:Common&InSpace&{privacy:React.ReactNode;page:string;children:React.ReactNode}){
  const t=words(lang),unread=state.notices.filter(n=>n.to.includes(id)&&!n.readBy.includes(id)).length;
- const links=[['portal',House,t('Accueil','Home')],['profile',FileText,t('Mon dossier','My profile')],['calendar',CalendarDays,t('Calendrier','Calendar')],['messages',MessagesSquare,t('Actualités','News')+(unread?' ('+unread+')':'')],['payments',Wallet,t('Paiements','Payments')]] as const;
+ const links=[['portal',House,t('Accueil','Home')],['profile',FileText,t('Mon dossier','My profile')],['journal',Landmark,t('Opérations','Transactions')],['calendar',CalendarDays,t('Calendrier','Calendar')],['messages',MessagesSquare,t('Actualités','News')+(unread?' ('+unread+')':'')],['payments',Wallet,t('Paiements','Payments')]] as const;
  return <div className="member-space"><header><div>{brand}<b>THEBEST237</b></div>
  <div>{privacy}<button className="icon-button" onClick={reload} aria-label={t('Actualiser','Refresh')}><RefreshCw size={17}/></button>
  <button className="language" onClick={toggle}><Globe size={16}/>{lang.toUpperCase()}</button>

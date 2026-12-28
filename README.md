@@ -38,7 +38,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 - Les prêts mobilisent la trésorerie GOLD puis l’épargne disponible, en respectant la réserve et les retraits en attente. L’épargne volontaire ne constitue pas une garantie personnelle.
 - Un principal de 1 000 $ donne 950 $ nets et 1 000 $ à rembourser à la prochaine AGE. Une reconduction exige un nouveau paiement vérifié pour la période suivante.
-- La clôture répartit les intérêts effectivement perçus : 4/5 aux membres dont l’argent a été prêté (en GOLD au prorata du GOLD de la veille, ou en épargne pour la part prêtée par l’épargne), 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
+- La clôture répartit les intérêts effectivement perçus : 4/5 ajoutés au GOLD des membres au prorata de leur GOLD de la veille, 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
 - Les nouveaux prêts exigent une prochaine AGE programmée. Les retraits d’épargne exigent deux cycles, un préavis de 14 jours et une double validation le jour du grand remboursement.
 
 ## Version 15 · Accès et confidentialité
@@ -125,10 +125,11 @@ selon l’un des deux modes choisis à la demande. Pour 1 000 USD :
 | Intérêts retenus au départ | 950 USD | 1 000 USD |
 | Intérêts ajoutés à la fin | 1 000 USD | 1 050 USD |
 
-Les intérêts perçus sont répartis à l’AGE : 80 % aux membres dont l’argent a été
-prêté et 20 % à la gestion. Les prêts utilisent le GOLD, puis l’épargne des membres
-quand il est épuisé ou réservé à un projet. La part GOLD suit les avoirs de la veille
-de l’AGE ; la part épargne suit les soldes à la date du prêt et s’ajoute à l’épargne.
+Les intérêts perçus sont répartis à l’AGE : 80 % s’ajoutent au GOLD des membres, au
+prorata de leurs avoirs GOLD de la veille, et 20 % vont à la gestion. L’intérêt ajouté
+compte dans les avoirs de la période suivante. Les prêts utilisent le GOLD, puis
+l’épargne des membres quand il est épuisé ou réservé à un projet. La règle de
+répartition est la même dans les deux cas : l’épargne seule ne rapporte pas d’intérêt.
 
 ### Impayés et défauts (lib/defaults.ts)
 
@@ -141,7 +142,31 @@ de l’AGE ; la part épargne suit les soldes à la date du prêt et s’ajoute 
 - Une saisie se fait sur le GOLD du membre, tout de suite, ou sur son prochain
   bénéfice de tontine. Dans ce cas, la cotisation du jour encore due est aussi retenue
   et l’application indique le montant net à remettre.
-- Aucun intérêt supplémentaire n’est ajouté automatiquement après l’échéance.
+- Une saisie est proposée par une personne et s’exécute à la signature de l’autre
+  (gestionnaire des fonds et responsable financier).
+- Intérêts de retard (lib/late-interest.ts) : 5 % du principal restant par trimestre
+  entamé après l’échéance, sur un prêt en défaut constaté. Un trimestre va d’une AGE à
+  la suivante. La présidence active la règle avec la référence du vote en AGE ; les
+  trimestres commencés avant l’activation ne sont pas comptés. Un paiement règle
+  d’abord la dette d’origine, puis les intérêts de retard.
+
+### Dossiers du bureau (lib/dossiers.ts, app/api/dossiers)
+
+- Échanges entre le directeur des projets et le bureau, avec pièces jointes (PDF, JPG,
+  PNG, DOCX, XLSX ; 3 par message, 5 Mo chacune) conservées dans R2.
+- Les messages ne se modifient pas et ne se suppriment pas. Une décision est adoptée
+  par deux personnes : le directeur des projets et un responsable financier.
+- La personne concernée ne lit pas son dossier. Le contrôle des comptes lit sans
+  écrire. Le secrétariat ne voit pas les dossiers de défaut.
+
+### Journal et sauvegardes (lib/journal.ts, app/api/journal)
+
+- Le journal se consulte par cycle, séance, membre, nature et compte, puis s’exporte en
+  CSV. Chaque membre y voit uniquement ses écritures.
+- La page compare la table ledger_entries au registre, cycle par cycle.
+- Chaque clôture de séance dépose une copie complète dans R2 (préfixe backups/). Ces
+  copies restent chez le même hébergeur : la présidence doit en télécharger une
+  régulièrement et la garder ailleurs. Les pièces jointes n’y sont pas incluses.
 
 ## Réintégrer les sources dans un environnement privé
 

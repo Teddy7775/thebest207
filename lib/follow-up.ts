@@ -1,3 +1,4 @@
+import {lateCharged} from './late-interest.ts';
 import {activeCycle,cycleParticipants,dateAdd,businessDay,type State,type Member,type Cycle} from './domain.ts';
 
 export const canReadFollowUp=(role:string)=>['president','treasurer','financial_secretary','investment_director','auditor','member'].includes(role);
@@ -19,7 +20,7 @@ export function followUp(s:State,actor:Member,day:string):Obligation[]{
   add({id:'meeting:'+x.id+':'+m.id,memberId:m.id,date:x.date,sessionId:x.id,kind,expected,paid,timing:x.date>=day?'pending':unknown?'unknown':onTime>=expected?'on_time':paid>=expected?'late':'pending'});
  }
  for(const f of s.fines.filter(f=>allowed.has(f.memberId)&&!f.waived))add({id:'fine:'+f.id,memberId:f.memberId,date:f.due,kind:'fine',expected:f.amount,paid:f.paid,timing:'unknown'});
- for(const l of s.loans.filter(l=>allowed.has(l.memberId)&&['active','paid'].includes(l.status)))add({id:'loan:'+l.id,memberId:l.memberId,date:l.due,kind:'loan',expected:l.principal+l.interest,paid:l.paid,timing:'unknown'});
+ for(const l of s.loans.filter(l=>allowed.has(l.memberId)&&['active','paid'].includes(l.status)))add({id:'loan:'+l.id,memberId:l.memberId,date:l.due,kind:'loan',expected:l.principal+l.interest+lateCharged(l),paid:l.paid+(l.latePaid||0),timing:'unknown'});
  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.memberId.localeCompare(b.memberId));
 }
 export function contributionStats(rows:Obligation[],day:string){

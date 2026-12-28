@@ -9,7 +9,8 @@ import { sourceVersion } from '@/data/source-archive';
 import { env } from 'cloudflare:workers';
 import { encodeState, decodeState } from './codec';
 import { getChatGPTUser } from '@/app/chatgpt-auth';
-import { State, Member, RuleError, check } from './domain';
+import { State, Member, RuleError, check, businessDay } from './domain';
+import {accrueLateInterest} from './late-interest';
 export function db(){if(!env.DB)throw new RuleError('Service de données indisponible. Réessayez. | Data service unavailable. Please retry.',503);return env.DB;}
 export function runtime(){return env as unknown as Record<string,string>;}
 export async function readState(){const row=await db().prepare('SELECT state,version,owner FROM communities WHERE id = ?').bind('thebest237').first<{state:string;version:number;owner:string}>();if(!row)return null;
@@ -17,6 +18,7 @@ export async function readState(){const row=await db().prepare('SELECT state,ver
  for(const c of state.cycles)if(c.takeover){if(!c.callOrder)restoreCallOrder(state,c,await sourceArchive());alignImportedTurns(c);}
  const current=state.cycles.find(c=>c.status!=='closed');
  const view=current?.takeover?reconcileTontine(state,await sourceArchive()):state;
+ const now=new Date().toISOString();accrueLateInterest(view,businessDay(now,view.settings.timezone),now);
  return {state:view,version:row.version,owner:row.owner};}
 export async function authenticated(){const user=await getChatGPTUser();check(user,'Connexion requise.','Sign in required.',401);return user;}
 export async function context(){const user=await authenticated(),data=await readState();check(data,'Initialisez votre communauté.','Initialize your community.',404);const actor=signedMember(data.state,user);check(actor,'Activez votre dossier via le portail d’inscription.','Activate your profile via the registration portal.',403);return {...data,actor,user};}
@@ -31,3 +33,8 @@ export async function saveState(state:State,version:number){const encoded=await 
 export async function responseState(state:State,version:number,actor:Member){return {state:sheetState(state,actor,await sourceArchive()),version,actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},sourceVersion,importAvailable:!!sourceVersion&&(state.sourceVersion!==sourceVersion||!state.cycles.length)&&actor.role==='president',emailConfigured:!!(runtime().RESEND_API_KEY&&runtime().EMAIL_FROM),schedulerConfigured:!!runtime().CRON_SECRET};}
 
 export function bucket(){check(env.BUCKET,'Service d’archives indisponible.','Archive service unavailable.',503);return env.BUCKET;}
+// Full copy of the records after each closed meeting, apart from the database.
+export const backupPrefix='backups/';
+export async function backup(state:State,cycleId:string,date:string,version:number){
+ await bucket().put(backupPrefix+cycleId+'/'+date+'-r'+version+'.json',JSON.stringify({format:'thebest237-backup-v1',exportedAt:new Date().toISOString(),state}),{httpMetadata:{contentType:'application/json'}});
+}

@@ -7,19 +7,21 @@ import {ageAttendance,type AgeCalls} from './age-attendance.ts';
 import {marketHolding,marketLiquidity,savingsReturned,savingsHolding,decideBasis,recordGoldBasis,settleGoldPeriod} from './gold-operations.ts';
 import {applyMeetingBatch,meetingSnapshot} from './meetings.ts';
 import {applyDefaultAction,loanDefaulted,payoutSplit,withholdFromPayout,type DefaultCase} from './defaults.ts';
+import {accrueLateInterest,baseOwed,lateOwed,type LateCharge,type LateRule} from './late-interest.ts';
+import {applyDossierAction,canReadDossier,type Dossier} from './dossiers.ts';
 import { applyCreditAction,requireCredit,creditAssessment } from './credit.ts';
 export type Role='president'|'treasurer'|'secretary'|'censor'|'auditor'|'financial_secretary'|'investment_director'|'member';
 export type Member={id:string;accessSuspended?:boolean;accountLinked?:boolean;memberCode?:string;sourceKey?:string;sourceMemberId?:string;sourceEmail?:string;firstSeen?:string;phone?:string;accessVerified?:boolean;name:string;email:string;userId?:string;role:Role;shares:number;groups:number[];active:boolean;completedCycles:number;joined:string;docs:boolean;consent:boolean};
 export type Session={id:string;date:string;type:'ordinary'|'age';status:'planned'|'closed';notes:string;decisions?:{id:string;text:string;ownerId:string;due:string;status:'open'|'done';createdAt:string;updatedAt:string}[];attendance:Record<string,{status:string;arrival:string;reason:string;calls?:AgeCalls}>;beneficiaries:{memberId:string;weight:number;ticket:string}[];report?:any};
 export type Cycle={sheetReference?:{through:string;rows:Entry[]};callOrder?:Turn[];orderSheet?:string;takeover?:{source:string;asOf:string;at:string;validated:boolean;tontineReview?:boolean};participants?:{memberId:string;shares:number;groups:number[]}[];id:string;name:string;start:string;end:string;amount:number;status:'draft'|'active'|'closed';sessions:Session[];drawn:boolean;drawAt?:string;drawProof?:string;rulesAccepted:boolean};
-export type Entry={payoutMethod?:'cash'|'bank_transfer';paidOn?:string;id:string;at:string;date:string;cycleId:string;sessionId?:string;obligationSessionId?:string;memberId?:string;kind:string;account:string;amount:number;memo:string;actor:string;loanId?:string;relatedId?:string};
-export type Loan={savingsFinanced?:number;interestMode?:'withheld'|'added';withheldInterest?:number;netDisbursed?:number;cycleId?:string;previousLoanId?:string;renewedTo?:string;carriedInterest?:number;renewal?:{status:'pending'|'approved'|'rejected';requestedBy:string;at:string;paid:number;due:string;principal:number;carry:number;newInterest:number;basis:'principal'|'total';reference:string;approvedBy?:string};requestedPrincipal?:number;approvedAt?:string;id:string;memberId:string;principal:number;interest:number;due:string;paid:number;status:'pending'|'active'|'paid'|'rejected'|'renewed';createdBy:string;approvedBy?:string;createdAt:string;weights:{id:string;amount:number}[];distributed:boolean;security:string};
+export type Entry={late?:boolean;payoutMethod?:'cash'|'bank_transfer';paidOn?:string;id:string;at:string;date:string;cycleId:string;sessionId?:string;obligationSessionId?:string;memberId?:string;kind:string;account:string;amount:number;memo:string;actor:string;loanId?:string;relatedId?:string};
+export type Loan={late?:LateCharge[];latePaid?:number;savingsFinanced?:number;interestMode?:'withheld'|'added';withheldInterest?:number;netDisbursed?:number;cycleId?:string;previousLoanId?:string;renewedTo?:string;carriedInterest?:number;renewal?:{status:'pending'|'approved'|'rejected';requestedBy:string;at:string;paid:number;due:string;principal:number;carry:number;newInterest:number;basis:'principal'|'total';reference:string;approvedBy?:string};requestedPrincipal?:number;approvedAt?:string;id:string;memberId:string;principal:number;interest:number;due:string;paid:number;status:'pending'|'active'|'paid'|'rejected'|'renewed';createdBy:string;approvedBy?:string;createdAt:string;weights:{id:string;amount:number}[];distributed:boolean;security:string};
 export type Fine={id:string;memberId:string;sessionId?:string;reason:string;amount:number;paid:number;due:string;doubled:boolean;waived:boolean};
 export type Proposal={payoutMethod?:'cash'|'bank_transfer';paidOn?:string;id:string;memberId:string;amount:number;account:string;kind:string;memo:string;createdBy:string;status:'pending'|'approved'|'rejected';createdAt:string;sessionId?:string;category?:string};
 export type Notice={category?:'news'|'announcement'|'personal';id:string;to:string[];subject:string;body:string;channel:'inapp'|'email';status:'draft'|'published'|'queued'|'sent'|'failed'|'sending';at:string;scheduledFor:string;readBy:string[];error?:string;providerId?:string};
 export type CycleInput={name:string;start:string;end:string;amount:number;ageDates:string[];participants:NonNullable<Cycle['participants']>};
 export type CyclePlan=CycleInput&{id:string;updatedAt:string;updatedBy:string;reference:string};
-export type State={defaults?:DefaultCase[];cyclePlan?:CyclePlan;goldBases?:import('./gold-operations').GoldBasis[];goldSettlements?:import('./gold-operations').GoldSettlement[];adminAccessRequests?:{id:string;memberId:string;role:Role;reason:string;status:'pending'|'approved'|'rejected';at:string;decidedBy?:string}[];sourceCorrections?:import('./sources/corrections').SourceCorrection[];creditPolicy?:import('./credit').CreditPolicy;creditVerifications?:import('./credit').CreditVerification[];loanIntentions?:import('./credit').LoanIntention[];sourceCycleId?:string;sourcePayouts?:{memberId:string;cycleId:string;date:string;amount:number}[];admissions?:import('./admissions').Admission[];sourceVersion?:string;sourceReviews?:Record<string,{by:string;at:string;note:string}>;payments?:import('./payments/model').Payment[];members:Member[];cycles:Cycle[];entries:Entry[];loans:Loan[];fines:Fine[];proposals:Proposal[];notices:Notice[];audit:{id:string;at:string;actor:string;action:string;detail:string}[];processed:string[];settings:{timezone:string;goldPerAge:number;ageCount:number;distributionAccepted:boolean;sourceImported:boolean;loanFunding?:{source:'gold'|'savings';reference:string;by:string;at:string}};archiveIndex:{id:string;name:string;at:string}[]};
+export type State={dossiers?:Dossier[];defaults?:DefaultCase[];cyclePlan?:CyclePlan;goldBases?:import('./gold-operations').GoldBasis[];goldSettlements?:import('./gold-operations').GoldSettlement[];adminAccessRequests?:{id:string;memberId:string;role:Role;reason:string;status:'pending'|'approved'|'rejected';at:string;decidedBy?:string}[];sourceCorrections?:import('./sources/corrections').SourceCorrection[];creditPolicy?:import('./credit').CreditPolicy;creditVerifications?:import('./credit').CreditVerification[];loanIntentions?:import('./credit').LoanIntention[];sourceCycleId?:string;sourcePayouts?:{memberId:string;cycleId:string;date:string;amount:number}[];admissions?:import('./admissions').Admission[];sourceVersion?:string;sourceReviews?:Record<string,{by:string;at:string;note:string}>;payments?:import('./payments/model').Payment[];members:Member[];cycles:Cycle[];entries:Entry[];loans:Loan[];fines:Fine[];proposals:Proposal[];notices:Notice[];audit:{id:string;at:string;actor:string;action:string;detail:string}[];processed:string[];settings:{timezone:string;goldPerAge:number;ageCount:number;distributionAccepted:boolean;sourceImported:boolean;lateInterest?:LateRule;loanFunding?:{source:'gold'|'savings';reference:string;by:string;at:string}};archiveIndex:{id:string;name:string;at:string}[]};
 export const roles:Role[]=['president','treasurer','secretary','censor','auditor','financial_secretary','investment_director','member'];
 export const FINES=[
  ['age_absence',CHARTER.absence/100,'Absence AGE non justifiée','Unexcused AGE absence'],['age_late',CHARTER.late/100,'Retard AGE','Late to AGE'],
@@ -44,7 +46,7 @@ export function activeCycle(s:State){return s.cycles.find(c=>c.status!=='closed'
 export function balance(s:State,account:string,memberId?:string){return s.entries.filter(e=>e.account===account&&(!memberId||e.memberId===memberId)).reduce((a,e)=>a+e.amount,0);}
 export function capital(s:State,memberId?:string){return s.entries.filter(e=>e.kind==='gold'&&(!memberId||e.memberId===memberId)).reduce((a,e)=>a+e.amount,0);}
 export function earnings(s:State,memberId?:string){return s.entries.filter(e=>e.kind==='dividend'&&(!memberId||e.memberId===memberId)).reduce((a,e)=>a+e.amount,0);}
-export function outstanding(l:Loan){return l.status==='renewed'?0:l.principal+l.interest-l.paid;}
+export function outstanding(l:Loan){return l.status==='renewed'?0:baseOwed(l)+lateOwed(l);}
 // A late payment is received at one meeting and settles another: the obligation wins.
 export const creditedTo=(e:Entry,sessionId:string)=>(e.obligationSessionId||e.sessionId)===sessionId;
 const paidKind=(kind:string)=>(s:State,sessionId:string,memberId:string)=>s.entries.reduce((n,e)=>e.kind===kind&&e.memberId===memberId&&creditedTo(e,sessionId)?n+e.amount:n,0);
@@ -82,13 +84,22 @@ export function entry(s:State,actor:Member,now:string,data:Partial<Entry>&{amoun
  // Transfers between funds move no cash, so they stay possible after today's report is frozen.
  if(!data.sessionId&&session?.status==='closed'&&(data.kind==='deficit_advance'||data.relatedId?.startsWith('seizure:')))session=undefined;
  if(data.sessionId)check(session,'Séance introuvable.','Meeting not found.');if(session){check(session.status==='planned','La séance de cette date est déjà clôturée.','The meeting for this date is already closed.');check(session.date<=day,'Impossible d’enregistrer des fonds sur une séance future.','Cannot record funds against a future meeting.');}const e:Entry={id:uid(),at:now,date:session?.date||day,cycleId:c?.id||'opening',actor:actor.id,...data,sessionId:session?.id||data.sessionId};s.entries.push(e);return e;}
-export function repay(s:State,actor:Member,now:string,l:Loan,amount:number,data:{sessionId?:string;relatedId?:string;memo?:string}={}){
+export function repay(s:State,actor:Member,now:string,l:Loan,total:number,data:{sessionId?:string;relatedId?:string;memo?:string}={}){
+ // The original debt comes first: it returns the principal to the fund.
+ const amount=Math.min(total,baseOwed(l)),late=total-amount;
+ if(amount)repayBase(s,actor,now,l,amount,data);
+ if(late){
+  l.latePaid=(l.latePaid||0)+late;
+  entry(s,actor,now,{memberId:l.memberId,loanId:l.id,sessionId:data.sessionId,relatedId:data.relatedId,amount:late,kind:'loan_interest',account:'interest_pending',late:true,memo:data.memo||'Intérêts de retard encaissés / Late interest received'});
+ }
+ if(!outstanding(l))l.status='paid';
+}
+function repayBase(s:State,actor:Member,now:string,l:Loan,amount:number,data:{sessionId?:string;relatedId?:string;memo?:string}){
  const total=l.principal+l.interest,before=Math.floor(l.paid*l.principal/total);l.paid+=amount;
  const after=l.paid===total?l.principal:Math.floor(l.paid*l.principal/total),base={memberId:l.memberId,loanId:l.id,sessionId:data.sessionId,relatedId:data.relatedId};
  entry(s,actor,now,{...base,amount:after-before,kind:'loan_principal',account:'gold',memo:data.memo||'Remboursement principal / Principal repayment'});
  marketTransfer(s,actor,now,l.id,savingsReturned(l,before)-savingsReturned(l,after),data.sessionId,data.relatedId);
  if(amount>after-before)entry(s,actor,now,{...base,amount:amount-(after-before),kind:'loan_interest',account:'interest_pending',memo:data.memo||'Intérêts encaissés / Interest received'});
- if(!outstanding(l))l.status='paid';
 }
 function addFine(s:State,m:Member,sessionId:string|undefined,reason:string,amount:number,day:string){s.fines.push({id:uid(),memberId:m.id,sessionId,reason,amount,paid:0,due:monthAdd(day,1),doubled:false,waived:false});}
 // A future plan is kept out of cycles until the previous one has been archived.
@@ -139,10 +150,19 @@ export function closingChecks(s:State,c:Cycle){
 export function applyAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
  if(action==='meetingBatch')return applyMeetingBatch(original,actorId,p,now);
  if(['setCreditPolicy','verifyCredit','loanIntention','reviewIntention'].includes(action))return applyCreditAction(original,actorId,action,p,now);
- const s:State=structuredClone(original),actor=member(s,actorId),day=businessDay(now,s.settings.timezone),cycle=activeCycle(s);const finance:Role[]=['president','treasurer','financial_secretary'];const office:Role[]=['president','treasurer','secretary','financial_secretary'];
+ const s:State=structuredClone(original),actor=member(s,actorId),day=businessDay(now,s.settings.timezone),cycle=activeCycle(s);accrueLateInterest(s,day,now);const finance:Role[]=['president','treasurer','financial_secretary'];const office:Role[]=['president','treasurer','secretary','financial_secretary'];
  if(['closeSession','settleGoldPeriod'].includes(action)||(action==='proposeExpense'&&p.sessionId))check(cycle?.status!=='draft','Activez le cycle avant cette opération.','Activate the cycle before this operation.');
  switch(action){
  case 'arrearsPayment':case 'declareDefault':case 'decideDefault':case 'coverDefault':case 'seizeDefault':applyDefaultAction(s,actor,action,p,now);break;
+ case 'openDossier':case 'postDossier':case 'decideDossier':case 'closeDossier':applyDossierAction(s,actor,action,p,now);
+  // Correspondence is confidential: the audit log keeps who and when, not the text.
+  s.audit.push({id:uid(),at:now,actor:actor.id,action,detail:JSON.stringify({id:p.id,messageId:p.messageId,approve:p.approve,closed:p.closed})});return s;
+ case 'setLateInterest':{
+  permitted(actor,['president']);
+  check(typeof p.enabled==='boolean'&&p.confirm===true&&p.enabled!==!!s.settings.lateInterest,'Confirmez l’activation ou l’arrêt des intérêts de retard.','Confirm starting or stopping late interest.');
+  const reference=text(p.reference,500);check(reference.length>=8,'Indiquez la référence du vote en AGE.','Provide the AGE vote reference.');
+  if(p.enabled)s.settings.lateInterest={reference,by:actor.id,at:now,from:day};else delete s.settings.lateInterest;break;
+ }
  case 'setLoanFunding':{
   permitted(actor,['president','investment_director']);
   check(['gold','savings'].includes(p.source)&&p.source!==(s.settings.loanFunding?.source||'gold'),'Choisissez une autre source de financement.','Choose a different funding source.');
@@ -362,7 +382,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   repay(s,actor,now,l,a,{sessionId:p.sessionId});break;
  }
  case 'requestRenewal':{
-  const l=s.loans.find(l=>l.id===p.id);check(l&&l.status==='active'&&!l.renewedTo,'Prêt actif requis.','Active loan required.');
+  const l=s.loans.find(l=>l.id===p.id);check(l&&l.status==='active'&&!l.renewedTo,'Prêt actif requis.','Active loan required.');check(!lateOwed(l),'Des intérêts de retard courent : ce prêt doit être soldé.','Late interest applies: this loan must be settled.');
   check(actor.id===l.memberId||['president','treasurer','financial_secretary','investment_director'].includes(actor.role),'Accès refusé.','Access denied.',403);
   check(l.renewal?.status!=='pending','Reconduction déjà en attente.','Renewal already pending.');check(day>=dateAdd(l.due,-14),'Reconduction disponible dans les 14 jours précédant l’AGE.','Renewal is available in the 14 days before AGE.');
   const due=nextDue(s,l.due>day?l.due:day);
@@ -373,7 +393,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  }
  case 'approveRenewal':{
   permitted(actor,['financial_secretary','investment_director']);const l=s.loans.find(l=>l.id===p.id),r=l?.renewal;
-  check(l&&l.status==='active'&&r?.status==='pending'&&l.paid===r.paid,'Demande absente ou paiement modifié : préparez une nouvelle demande.','Request missing or payment changed: prepare a new request.');
+  check(l&&l.status==='active'&&r?.status==='pending'&&l.paid===r.paid&&!lateOwed(l),'Demande absente ou paiement modifié : préparez une nouvelle demande.','Request missing or payment changed: prepare a new request.');
   check(actor.id!==l.memberId&&actor.id!==r.requestedBy,'Approbation indépendante requise.','Independent approval required.');check(p.confirm===true&&r.due>day,'Confirmez la prochaine échéance.','Confirm the next due date.');
   check(r.due===nextDue(s,l.due>day?l.due:day),'Prochaine AGE modifiée : refaire la demande.','Next AGE changed: prepare a new request.');
   const a=creditAssessment(s,l.memberId,now,l.id);check(!a.blockers.filter(b=>b!=='funds').length&&r.principal+(l.interestMode==='withheld'?0:r.newInterest)+r.carry<=Math.max(0,(a.coveredAmount||0)-(a.existingDebt||0)),'Couverture insuffisante ou dossier à actualiser.','Insufficient security or profile needs updating.');
@@ -455,7 +475,7 @@ const share=x.beneficiaries.find(b=>b.memberId===m!.id)!.weight;check(share>0&&m
  s.audit.push({id:uid(),at:now,actor:actor.id,action,detail:details.length<=4000?details:JSON.stringify({name:String(p.name||'').slice(0,80),start:p.start,end:p.end,amount:p.amount,participants:p.participants?.length,reference:String(p.reference||'').slice(0,500),recordId:s.cyclePlan?.id,summary:true})});return s;
 }
 export function visibleState(s:State,actor:Member):State{
- const day=businessDay(new Date().toISOString(),s.settings.timezone);s=stripPrivateFields(structuredClone(s),actor);for(const n of s.notices)if(n.channel==='inapp'&&n.status==='queued'&&n.scheduledFor<=day)n.status='published';
+ const day=businessDay(new Date().toISOString(),s.settings.timezone);s=stripPrivateFields(structuredClone(s),actor);s.dossiers=(s.dossiers||[]).filter(d=>canReadDossier(actor,d));for(const n of s.notices)if(n.channel==='inapp'&&n.status==='queued'&&n.scheduledFor<=day)n.status='published';
  if(!['president','treasurer','financial_secretary','secretary'].includes(actor.role))delete s.cyclePlan;if(actor.role!=='president')s.adminAccessRequests=(s.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);if(['president','treasurer','auditor','financial_secretary','investment_director'].includes(actor.role))return s;
  const copy:State=structuredClone(s);for(const c of copy.cycles)delete c.sheetReference;if(actor.role!=='secretary')delete copy.cyclePlan;copy.goldBases=(copy.goldBases||[]).filter(b=>!b.pending&&!b.rejected&&b.memberId===actor.id);copy.goldSettlements=[];copy.defaults=(copy.defaults||[]).filter(d=>d.memberId===actor.id&&d.status==='confirmed'&&!['secretary','censor'].includes(actor.role));copy.sourceCorrections=(copy.sourceCorrections||[]).filter(v=>v.memberId===actor.id);copy.adminAccessRequests=(copy.adminAccessRequests||[]).filter(r=>r.memberId===actor.id);copy.audit=[];copy.processed=[];copy.admissions=actor.role==='secretary'?(copy.admissions||[]).filter(a=>a.status==='pending').map(a=>({...a,userId:''})):[];copy.sourceReviews={};copy.creditVerifications=(copy.creditVerifications||[]).filter(v=>v.memberId===actor.id);copy.loanIntentions=(copy.loanIntentions||[]).filter(v=>v.memberId===actor.id).map(i=>({...i,assessment:{...i.assessment,fundLimit:null}}));copy.sourcePayouts=(copy.sourcePayouts||[]).filter(p=>p.memberId===actor.id);copy.payments=(copy.payments||[]).filter(p=>p.memberId===actor.id);
  if(actor.role==='secretary'){copy.entries=[];copy.loans=[];copy.fines=[];copy.proposals=[];copy.cycles.forEach(c=>c.sessions.forEach(x=>{if(x.report)x.report=undefined;}));return copy;}

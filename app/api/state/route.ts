@@ -4,7 +4,7 @@ import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
 import { sourceArchive } from '@/lib/sources/archive';
 import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
-import {journalWrites,runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
+import {journalWrites,runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket, backup } from '@/lib/server';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
@@ -46,5 +46,11 @@ export async function POST(req:Request){try{
    db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',ctx.version)
   ]);if(res.at(-1)!.meta.changes!==1)await bucket().delete(archiveKey);check(res.at(-1)!.meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
  }else await saveState(s,ctx.version);
+ if(input.action==='closeSession'){
+  const c=s.cycles.find(c=>c.sessions.some(x=>x.id===input.payload?.id)),x=c?.sessions.find(x=>x.id===input.payload.id);
+  // The meeting is already saved: a storage failure must not report it as failed.
+  // The journal page shows the last copy, so a missing one stays visible.
+  if(c&&x)await backup(s,c.id,x.date,ctx.version+1).catch(()=>console.error('thebest237: backup failed'));
+ }
  return json(await responseState(s,ctx.version+1,linked));
  }catch(e){return fail(e);}}

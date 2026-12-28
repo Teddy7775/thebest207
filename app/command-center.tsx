@@ -1,4 +1,5 @@
 'use client';
+import {canDecide} from '@/lib/dossiers';
 import React,{useMemo,useState} from 'react';
 import {ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search} from 'lucide-react';
 import {activeCycle,cycleParticipants,closingChecks,editableCycle,type State,type Member,monthAdd,type Cycle} from '@/lib/domain';
@@ -29,7 +30,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const modules=[
   ['dashboard',LayoutDashboard,true],['members',Users,manage||read],['admissions',UserPlus,president||secretary],
   ['calendar',CalendarDays,true],['sessions',ClipboardCheck,true],['followup',Clock,read],['payments',ReceiptText,read],
-  ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['social',HeartHandshake,read],
+  ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['journal',FileText,read],['dossiers',MessagesSquare,(read||secretary)],['social',HeartHandshake,read],
   ['messages',MessagesSquare,true],['archives',FolderArchive,read],['sources',BookOpen,read&&!!s.sourceVersion],
   ['admin',ShieldCheck,true],['settings',Settings,manage||read],['portal',LockKeyhole,true],['profile',FileText,true]
  ] as const;
@@ -47,6 +48,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
   add(t('Avoirs GOLD à vérifier','GOLD holdings to verify'),counts.gold,()=>go('market'));
   add(t('Soldes importés à vérifier','Imported balances to verify'),counts.unknown.length,()=>go('followup'));
  }
+ add(t('Décisions à signer','Decisions to sign'),(s.dossiers||[]).filter(d=>d.messages.some(m=>canDecide(s,actor,m))).length,()=>go('dossiers'),true);
  if(president||secretary)add(t('Inscriptions en attente','Registration requests'),(s.admissions||[]).filter(r=>r.status==='pending').length,()=>go('admissions'));
  if(president)add(t('Demandes d’accès au bureau','Officer access requests'),(s.adminAccessRequests||[]).filter(r=>r.status==='pending').length,()=>go('admin'));
  const status=!c?t('À ouvrir','Not opened'):c.status==='active'?t('En cours','Active'):c.takeover?t('Reprise à valider','Import pending'):c.rulesAccepted?t('Prêt pour le tirage','Ready for draw'):t('En préparation','Draft');

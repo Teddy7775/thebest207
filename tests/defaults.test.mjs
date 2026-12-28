@@ -4,6 +4,7 @@ import {emptyState,applyAction,balance,outstanding,paidContribution,visibleState
 import {arrearsOf,defaultAdvance,defaultOutstanding,payoutSplit} from '../lib/defaults.ts';
 import {goldHolding,savingsHolding,marketLiquidity,goldPeriodPreview} from '../lib/gold-operations.ts';
 import {meetingTontine} from '../lib/tontine.ts';
+import {accrueLateInterest} from '../lib/late-interest.ts';
 
 const start='2026-07-01T21:00:00Z',after='2026-07-06T21:00:00Z',turn='2026-07-18T21:00:00Z',age='2026-09-19T21:00:00Z',late='2026-09-21T21:00:00Z';
 const act=(s,id,a,p,at=start)=>applyAction(s,id,a,p,at);
@@ -48,6 +49,12 @@ function recorded(s,p,at=after){
  return act(s,'d','decideDefault',{id:s.defaults.at(-1).id,approve:true,confirm:true},at);
 }
 
+const pendingSeizure=(s,id)=>{const file=s.dossiers.find(f=>f.defaultId===id);return {id:file.id,messageId:file.messages.findLast(m=>m.decision?.status==='pending')?.id};};
+function seize(s,p,at=after,proposer='d',signer='f'){
+ s=act(s,proposer,'seizeDefault',{reference:ref,confirm:true,...p},at);
+ return act(s,signer,'decideDossier',{...pendingSeizure(s,p.id),approve:true,confirm:true},at);
+}
+
 test('les deux modes d’intérêt annoncent un net et un total dû différents',()=>{
  const w=lend(funded(),'withheld').loans[0],x=lend(funded(),'added');
  assert.deepEqual([w.netDisbursed,w.withheldInterest,outstanding(w)],[95000,5000,100000]);
@@ -71,32 +78,21 @@ test('intérêts ajoutés : la garantie doit couvrir capital et intérêts',()=>
  lend(funded(),'withheld',400000);
  refuses(()=>lend(funded(),'added',400000),/capital et les intérêts/);
 });
-test('GOLD épuisé : les 4 % vont aux épargnants dont l’épargne est prêtée',()=>{
- let s=funded({a:300000});
- for(const [memberId,amount] of [['b',300000],['p',100000]])s=act(s,'t','receipt',{memberId,kind:'savings',amount,memo:'Épargne'});
- s=act(s,'d','setLoanFunding',{source:'savings',reference:'Projet voté en AGE'});
- assert.equal(marketLiquidity(s).available,400000);
- s=lend(s,'withheld');
- assert.equal(s.loans[0].savingsFinanced,100000);assert.equal(balance(s,'gold'),300000);assert.equal(balance(s,'savings'),300000);
- // Savings deposited after the loan did not finance it.
- s=act(s,'t','receipt',{memberId:'t',kind:'savings',amount:900000,memo:'Tardive'},after);
- s=act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'AGE',confirm:true},age);
- assert.deepEqual(['b','p','t'].map(id=>savingsHolding(s,id,'2026-09-19')),[303000,101000,900000]);
- assert.equal(goldHolding(s,'a','2026-09-19'),300000);assert.equal(balance(s,'association'),1000);
-});
-test('prêt mixte : chaque fonds reçoit sa part, au centime',()=>{
- let s=funded({a:300000});
+test('prêt financé par l’épargne : les 4 % s’ajoutent au GOLD, au prorata des avoirs GOLD',()=>{
+ let s=funded({a:300000,p:100000});
  s=act(s,'t','receipt',{memberId:'b',kind:'savings',amount:300000,memo:'Épargne'});
- s=verified(s);s.creditPolicy.cashReserve=233333;
- const policy=s.creditPolicy;
- s=act(s,'t','requestLoan',{memberId:'a',amount:100000,interestMode:'added',security:'x'});s.creditPolicy=policy;
- s=act(s,'f','approveLoan',{id:s.loans[0].id,present:true,amount:100000});
- assert.equal(s.loans[0].savingsFinanced,33333);
- for(const amount of [1,33333,71666])s=act(s,'t','repayLoan',{id:s.loans[0].id,amount},age);
- const v=goldPeriodPreview(s,'age');
- assert.equal(v.interest,5000);assert.equal(v.goldPart+v.savingsPool,4000);assert.ok(Math.abs(v.savingsPool-1333)<=1);
+ s=act(s,'d','setLoanFunding',{source:'savings',reference:'Projet voté en AGE'});
+ assert.equal(marketLiquidity(s).available,300000);
+ s=lend(s,'withheld');
+ assert.equal(s.loans[0].savingsFinanced,100000);assert.equal(balance(s,'gold'),400000);assert.equal(balance(s,'savings'),200000);
  s=act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'AGE',confirm:true},age);
- assert.equal(balance(s,'interest_pending'),0);assert.equal(balance(s,'savings'),300000+v.savingsPool);assert.equal(balance(s,'gold'),300000+v.goldPart);
+ assert.deepEqual(['a','p','b'].map(id=>goldHolding(s,id,'2026-09-19')),[303000,101000,0]);
+ assert.equal(savingsHolding(s,'b','2026-09-19'),300000);assert.equal(balance(s,'association'),1000);assert.equal(balance(s,'interest_pending'),0);
+});
+test('intérêt composé : l’intérêt ajouté au GOLD compte à la période suivante',()=>{
+ let s=lend(funded({a:300000,b:100000}),'withheld');
+ s=act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'AGE',confirm:true},age);
+ assert.deepEqual(goldPeriodPreview(s,'next').weights.map(w=>[w.id,w.amount]),[['a',303000],['b',101000]]);
 });
 test('seuls la présidence et le gestionnaire changent la source des prêts',()=>{
  refuses(()=>act(funded(),'t','setLoanFunding',{source:'savings',reference:'x'}),/rôle/);
@@ -151,7 +147,7 @@ test('saisie sur GOLD pour une cotisation : aucun argent créé, écriture non a
  let s=recorded(closed(funded()),{kind:'contribution'});
  const id=s.defaults[0].id,total=cash(s),p={id,source:'gold',amount:100000,reference:ref,confirm:true};
  refuses(()=>act(s,'d','seizeDefault',{...p,amount:100001},after),/dépasse la dette/);
- s=act(s,'d','seizeDefault',p,after);
+ s=seize(s,p);
  assert.equal(goldHolding(s,'a','2026-07-06'),200000);assert.equal(balance(s,'gold'),1200000);assert.equal(balance(s,'tontine'),600000);assert.equal(cash(s),total);
  assert.equal(defaultOutstanding(s,s.defaults[0]),0);
  refuses(()=>act(s,'t','reverse',{id:s.entries.find(e=>e.kind==='contribution'&&e.memberId==='a').id,reason:'x'},after),/contrepassée/);
@@ -163,7 +159,7 @@ test('saisie sur GOLD pour un prêt échu, dans les deux modes',()=>{
   refuses(()=>act(s,'t','declareDefault',{memberId:'a',kind:'loan',loanId:s.loans[0].id,reference:ref},after),/échu/);
   s=recorded(s,{kind:'loan',loanId:s.loans[0].id},late);
   const total=cash(s);
-  s=act(s,'f','seizeDefault',{id:s.defaults[0].id,source:'gold',amount:due,reference:ref,confirm:true},late);
+  s=seize(s,{id:s.defaults[0].id,source:'gold',amount:due},late,'f','d');
   assert.equal(s.loans[0].status,'paid');assert.equal(goldHolding(s,'a','2026-09-21'),300000-due);assert.equal(cash(s),total);
  }
 });
@@ -173,13 +169,13 @@ test('prêt financé par l’épargne puis saisi : la caisse épargne est recons
  s=act(s,'d','setLoanFunding',{source:'savings',reference:'Projet voté'});
  s=lend(s,'withheld');assert.equal(balance(s,'savings'),100000);
  s=recorded(s,{kind:'loan',loanId:s.loans[0].id},late);
- s=act(s,'f','seizeDefault',{id:s.defaults[0].id,source:'gold',amount:100000,reference:ref,confirm:true},late);
+ s=seize(s,{id:s.defaults[0].id,source:'gold',amount:100000},late,'f','d');
  assert.equal(balance(s,'savings'),200000);assert.equal(balance(s,'gold'),200000);assert.equal(goldHolding(s,'a','2026-09-21'),200000);
 });
 test('saisie sur tontine : retenue au prochain bénéfice, net annoncé et confirmé',()=>{
  let s=recorded(closed(funded()),{kind:'contribution'});
- const id=s.defaults[0].id,seize={id,source:'tontine',reference:ref,confirm:true};
- s=act(s,'d','seizeDefault',{...seize,amount:100000},after);
+ const id=s.defaults[0].id;
+ s=seize(s,{id,source:'tontine',amount:100000});
  for(const m of s.members)if(m.id!=='a')s=act(s,'t','receipt',{memberId:m.id,sessionId:'two',kind:'contribution',amount:100000,memo:'x',...cash20},turn);
  // The member did not pay today either: the contribution is kept from the payout first.
  s=act(s,'t','proposeExpense',{kind:'payout',memberId:'a',sessionId:'two',amount:500000,memo:'Tour'},turn);
@@ -222,4 +218,66 @@ test('le cycle se clôture avec le déficit avancé ; la dette suit le membre au
 test('un membre ne voit que ses propres défauts constatés',()=>{
  const s=recorded(closed(fixture()),{kind:'contribution'}),view=id=>visibleState(s,s.members.find(m=>m.id===id)).defaults;
  assert.equal(view('a').length,1);assert.equal(view('b').length,0);assert.equal(view('d').length,1);
+});
+
+test('une saisie attend la seconde signature et ne s’exécute qu’une fois',()=>{
+ let s=recorded(closed(funded()),{kind:'contribution'});
+ const id=s.defaults[0].id,p={id,source:'gold',amount:100000,reference:ref,confirm:true},gold=balance(s,'gold');
+ s=act(s,'t','seizeDefault',p,after);
+ assert.equal(balance(s,'gold'),gold);
+ refuses(()=>act(s,'d','seizeDefault',p,after),/attend déjà/);
+ const yes={...pendingSeizure(s,id),approve:true,confirm:true};
+ for(const officer of ['t','p','f'])refuses(()=>act(s,officer,'decideDossier',yes,after),/deux personnes/);
+ // The debt was paid in the meantime: nothing may be seized any more.
+ const paid=act(s,'t','arrearsPayment',{memberId:'a',kind:'contribution',amount:100000,...cash20},after);
+ refuses(()=>act(paid,'d','decideDossier',yes,after),/dépasse la dette/);
+ s=act(s,'d','decideDossier',yes,after);
+ assert.equal(gold-balance(s,'gold'),100000);
+ refuses(()=>act(s,'d','decideDossier',yes,after),/en attente/);
+});
+const vote={enabled:true,reference:'PV AGE du 1er juillet',confirm:true};
+function overdue(mode,voted=start){
+ let s=funded();if(voted)s=act(s,'p','setLateInterest',vote,voted);
+ s=lend(s,mode);return recorded(s,{kind:'loan',loanId:s.loans[0].id},late);
+}
+const read=(s,at)=>accrueLateInterest(structuredClone(s),at.slice(0,10),at);
+test('intérêts de retard : rien sans vote, puis 5 % du principal par trimestre entamé',()=>{
+ assert.equal(outstanding(read(overdue('added',''),'2026-12-20T21:00:00Z').loans[0]),105000);
+ const s=overdue('added');
+ assert.equal(outstanding(read(s,late).loans[0]),110000);
+ assert.equal(outstanding(read(read(s,late),late).loans[0]),110000);
+ // On the day of the next AGE the second period has not started yet.
+ assert.equal(outstanding(read(s,'2026-12-19T21:00:00Z').loans[0]),110000);
+ assert.equal(outstanding(read(s,'2026-12-20T21:00:00Z').loans[0]),115000);
+ refuses(()=>act(funded(),'t','setLateInterest',vote),/rôle/);
+});
+test('le vote ne s’applique pas aux trimestres déjà commencés',()=>{
+ let s=act(overdue('withheld',''),'p','setLateInterest',vote,late);
+ assert.equal(outstanding(read(s,'2026-12-19T21:00:00Z').loans[0]),100000);
+ assert.equal(outstanding(read(s,'2026-12-20T21:00:00Z').loans[0]),105000);
+});
+test('un paiement règle d’abord la dette, et réduit les intérêts du trimestre suivant',()=>{
+ let s=overdue('withheld');s=read(s,late);
+ s=act(s,'t','repayLoan',{id:s.loans[0].id,amount:60000},late);
+ s=read(s,'2026-12-20T21:00:00Z');
+ assert.deepEqual(s.loans[0].late.map(v=>v.amount),[5000,2000]);assert.equal(outstanding(s.loans[0]),47000);
+ s=act(s,'t','repayLoan',{id:s.loans[0].id,amount:40000},'2026-12-20T21:00:00Z');
+ assert.equal(s.loans[0].status,'active');assert.equal(outstanding(s.loans[0]),7000);
+ s=act(s,'t','repayLoan',{id:s.loans[0].id,amount:7000},'2026-12-20T21:00:00Z');
+ assert.equal(s.loans[0].status,'paid');
+ assert.equal(s.entries.filter(e=>e.late).reduce((n,e)=>n+e.amount,0),7000);
+});
+test('les intérêts de retard encaissés sont répartis à l’AGE suivante, 4/5 au GOLD',()=>{
+ for(const mode of ['withheld','added']){
+  let s=funded();s=act(s,'p','setLateInterest',vote);s=lend(s,mode);
+  s=recorded(s,{kind:'loan',loanId:s.loans[0].id},'2026-09-20T21:00:00Z');
+  // The September period is closed first, with the loan still unpaid.
+  s=act(s,'t','settleGoldPeriod',{sessionId:'age',reference:'AGE',confirm:true},'2026-09-20T21:00:00Z');
+  const before=balance(s,'gold')+100000,fee=balance(s,'association');
+  s=act(s,'t','repayLoan',{id:s.loans[0].id,amount:outstanding(read(s,late).loans[0])},late);
+  const interest=mode==='added'?10000:5000;
+  assert.equal(goldPeriodPreview(s,'next').interest,interest);
+  s=act(s,'t','settleGoldPeriod',{sessionId:'next',reference:'AGE',confirm:true},'2026-12-19T21:00:00Z');
+  assert.equal(balance(s,'interest_pending'),0);assert.equal(balance(s,'association')-fee,interest/5);assert.equal(balance(s,'gold'),before+interest*4/5);
+ }
 });

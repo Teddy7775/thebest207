@@ -1,4 +1,4 @@
-import { type State,type Member,activeCycle,creditedTo,nextDue,balance,businessDay,check,text,uid,applyAction } from './domain.ts';
+import { type State,type Member,activeCycle,creditedTo,nextDue,balance,businessDay,check,text,uid,outstanding,applyAction } from './domain.ts';
 
 export type CreditPolicy={id:string;goldPercent:number;tontinePercent:number;validDays:number;cashReserve:number;adoptedAt:string;adoptedBy:string;reference:string};
 export type CreditVerification={id:string;memberId:string;cycleId:string;at:string;by:string;reference:string;goldOwned:number;goldBlocked:number;externalDebt:number;legacyArrears:number;futureTontineNet:number;hasBenefited:boolean;expected:number;onTime:number;entryIds:string[]};
@@ -34,7 +34,7 @@ export function creditAssessment(s:State,memberId:string,now=new Date().toISOStr
  const seen=new Set(v.entryIds),delta=s.entries.filter(e=>e.memberId===memberId&&!seen.has(e.id)),goldDelta=delta.filter(e=>e.account==='gold'&&!['loan_disbursement','loan_principal','interest_withholding_transfer'].includes(e.kind)).reduce((a,e)=>a+e.amount,0);
  const owned=Math.max(0,v.goldOwned+goldDelta),available=Math.max(0,owned-v.goldBlocked),tontine=hasBenefited?0:v.futureTontineNet;
  const currentLoans=s.loans.filter(l=>l.memberId===memberId&&l.id!==excludeLoanId&&['active','pending'].includes(l.status));
- const debt=v.externalDebt+currentLoans.reduce((a,l)=>a+Math.max(0,l.principal+l.interest-l.paid),0);
+ const debt=v.externalDebt+currentLoans.reduce((a,l)=>a+outstanding(l),0);
  let expected=v.expected,onTime=v.onTime,arrears=v.legacyArrears+s.fines.filter(f=>f.memberId===memberId&&!f.waived&&f.due<day).reduce((a,f)=>a+Math.max(0,f.amount-f.paid),0);
  // The signed baseline covers every obligation up to its verification day. New scheduled GOLD/tontine obligations are derived from the ledger.
  const participant=cycle?.participants?.find(p=>p.memberId===memberId);const shares=participant?.shares??m?.shares??0;
