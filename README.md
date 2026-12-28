@@ -15,7 +15,7 @@ La feuille distingue séance active et simulation, avec saisie des cotisations e
 
 ## Version 20 · Journal des opérations et clôture
 
-Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer les schémas SQL 0001 puis 0002 après le schéma initial avant utilisation.
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer les schémas SQL 0001, 0002 puis 0003 après le schéma initial avant utilisation.
 
 ## Version 19 · Report de séance
 
@@ -87,7 +87,7 @@ pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique les migrations 0000, 0001 et 0002 à une base D1 locale vierge ;
+La commande **db:local** applique les migrations 0000 à 0003 à une base D1 locale vierge ;
 ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
 http://localhost:5173. Choisir la démonstration ou se connecter localement avec
 l’identité de développement simulée. La première initialisation crée la présidence.
@@ -149,6 +149,30 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   la suivante. La présidence active la règle avec la référence du vote en AGE ; les
   trimestres commencés avant l’activation ne sont pas comptés. Un paiement règle
   d’abord la dette d’origine, puis les intérêts de retard.
+
+### Connexion par code e-mail (lib/login.ts, lib/session.ts, app/api/login)
+
+- Dès que RESEND_API_KEY et EMAIL_FROM sont renseignés, la connexion se fait par un code
+  à six chiffres envoyé par e-mail. Les en-têtes d’identité de l’hébergeur ne sont alors
+  plus lus. Sans ces deux valeurs, la connexion ChatGPT d’origine reste active.
+- L’adresse vérifiée par le bureau dans Sécurité des membres ouvre le dossier. Une
+  adresse inconnue mène au formulaire d’inscription, soumis au bureau. Deux dossiers
+  avec la même adresse n’ouvrent rien.
+- Un code vaut 10 minutes, une seule fois, avec 5 essais. Une adresse reçoit au plus 5
+  codes par heure et 15 par jour ; les adresses inconnues, 60 par jour au total. Codes et sessions sont stockés sous forme d’empreintes.
+- Une session dure 30 jours après la dernière utilisation, ou 12 heures sur un appareil
+  partagé. Suspendre puis rétablir un membre déconnecte tous ses appareils : c’est la
+  marche à suivre pour un téléphone perdu.
+- Seule la présidence remplace une adresse déjà vérifiée. L’ancienne adresse et les
+  autres responsables sont prévenus. Personne ne peut changer celle de la présidence
+  dans l’application.
+- Mise en service : vérifier chez Resend un domaine appartenant à l’association,
+  appliquer la migration 0003, renseigner les deux valeurs, puis ouvrir le site au
+  public chez l’hébergeur. Un site privé exigerait encore un compte ChatGPT avant
+  d’afficher la page de connexion. Les données restent protégées par la connexion.
+- Première initialisation avec les codes : THEBEST_SETUP_USER_ID vaut mail: suivi de
+  l’adresse de la présidence, en minuscules.
+- RESEND_API_URL remplace l’adresse du service d’envoi pour les essais locaux.
 
 ### Tirage en direct (/tirage, lib/live-draw.ts, app/api/draw)
 
@@ -218,11 +242,11 @@ Il n’est pas requis pour exécuter l’application ni pour réutiliser l’exp
 ## Hébergement et services
 
 La cible d’origine est un Worker Vinext/React avec D1 (DB), R2 (BUCKET) et
-authentification fournie par Sites. Le manifeste .openai/hosting.json ne contient
+connexion par code e-mail (ou, à défaut, l’authentification de Sites). Le manifeste .openai/hosting.json ne contient
 aucun identifiant du site de production. Attribuer à une nouvelle instance son propre
 identifiant et ses propres ressources. GitHub Pages ne peut pas exécuter ces routes serveur.
 
-Pour un autre hébergeur, adapter app/chatgpt-auth.ts à une identité vérifiée côté serveur.
+Sur un autre hébergeur, configurer la connexion par code e-mail avant toute ouverture.
 Les en-têtes d’identité de Sites ne doivent provenir que d’une passerelle de confiance
 qui supprime les valeurs reçues du client. Réserver la première connexion à la présidence.
 Le serveur local et son authentification simulée ne doivent pas être exposés sur Internet.

@@ -1,5 +1,5 @@
 import {CHARTER,interestFor,withheldFee} from './charter.ts';
-import {stripPrivateFields,canManageIdentity} from './access-control.ts';
+import {byEmail,changeLoginEmail,stripPrivateFields,canManageIdentity} from './access-control.ts';
 import {swapImpact} from './coordination.ts';
 import {alignImportedTurns,assignTurns,payoutIssue,meetingTontine} from './tontine.ts';
 import {byTurn,ordinary,orderLocked,turns,type Turn} from './beneficiary-order.ts';
@@ -221,10 +221,16 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   check(canManageIdentity(actor,m),'Compte protégé.','Protected account.',403);
   check(p.confirm===true&&text(p.reason,500).length>=8,'Confirmez la décision et sa référence.','Confirm decision and reference.');
   if(p.operation==='verify'){
-   check(!m.userId&&!m.accessSuspended,'Ce dossier est déjà lié ou suspendu.','Already linked or suspended.');
+   check(!m.accessSuspended,'Ce dossier est suspendu.','This record is suspended.');
+   check(!m.userId||actor.role==='president','Ce dossier est déjà lié : présidence requise.','Already linked: president required.',403);
    const email=text(p.email,254).toLowerCase();
    check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!s.members.some(other=>other.id!==m.id&&other.email.toLowerCase()===email),'Adresse invalide ou déjà utilisée.','Invalid or duplicate email.');
+   changeLoginEmail(s,actor,m,email,now,uid());
    m.email=email;m.accessVerified=true;
+   // With email codes, the address was the only thing left to confirm.
+   for(const r of s.admissions||[])if(r.status==='pending'&&r.existingCode&&r.existingCode===m.memberCode&&r.email===email&&byEmail(r.userId)){
+    r.status='approved';r.decidedBy=actor.id;r.decidedAt=now;r.decision=p.reason.trim();m.phone=m.phone||r.phone;
+   }
   }else{
    permitted(actor,['president']);
    check(['suspend','restore'].includes(p.operation)&&!!m.accessSuspended===(p.operation==='restore'),'État du compte modifié.','Account status changed.',409);

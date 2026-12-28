@@ -1,6 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Check,Dices,Download,Maximize,MonitorUp,ShieldCheck,ArrowLeft} from 'lucide-react';
+import EmailLogin from '../email-login';
 import qrcode from 'qrcode-generator';
 import {cleanValue,revealed,verifyDraw,MIN_CONTRIBUTIONS,type DrawProof} from '@/lib/live-draw';
 type Draw={id:string;status:'open'|'closed'|'revealed';rehearsal:boolean;active:boolean;cycle:string;commitment:string;tickets:number;roster:{id:string;name:string;ready:boolean}[];mine?:string;revealAt:string|null;proof?:DrawProof};
@@ -40,8 +41,8 @@ export default function LiveDraw(){
   {monitor?<button onClick={()=>document.documentElement.requestFullscreen?.()} aria-label={t('Plein écran','Full screen')}><Maximize size={20}/></button>:<button onClick={()=>{const next=lang==='fr'?'en':'fr';setLang(next);localStorage.setItem('thebest237-language',next);}}>{lang==='fr'?'EN':'FR'}</button>}</header>
  {offline&&<p className="draw-offline" role="status">{t('Connexion perdue. Nouvelle tentative…','Connection lost. Retrying…')}</p>}
  <main>{blocked?<section className="draw-card"><h1>{blocked.status===401?t('Connectez-vous pour participer','Sign in to take part'):t('Accès à activer','Access not active yet')}</h1>
-   <p>{blocked.status===401?t('Utilisez le même compte que pour votre espace THEBEST237.','Use the same account as your THEBEST237 space.'):pick(blocked.error,lang)}</p>
-   <a className="draw-main" href={blocked.status===401?'/signin-with-chatgpt?return_to='+encodeURIComponent('/tirage'+(monitor?'?ecran=1':'')):'/inscription'} target="_top">{blocked.status===401?t('Se connecter','Sign in'):t('Demander mon accès','Request access')}</a></section>
+   <p>{blocked.status===401?t('Votre rang s’affichera ici dès le tirage.','Your rank will appear here during the draw.'):pick(blocked.error,lang)}</p>
+   {blocked.status===401?<EmailLogin lang={lang} returnTo={'/tirage'+(monitor?'?ecran=1':'')} onDone={load}/>:<a className="draw-main" href="/inscription">{t('Demander mon accès','Request access')}</a>}</section>
   :!view?<p>{t('Ouverture…','Opening…')}</p>
   :monitor?draw?<Monitor {...props}/>:<section className="draw-wait"><h1>{t('Le tirage n’est pas encore ouvert','The draw is not open yet')}</h1><p>{t('Cet écran s’animera dès son ouverture.','This screen starts as soon as it opens.')}</p></section>
   :<><Phone key={draw?.id} {...props}/>{view.me.manage&&<Conduct {...props}/>}<a className="draw-back" href="/"><ArrowLeft size={16}/>{t('Retour à mon espace','Back to my space')}</a></>}</main></div>;

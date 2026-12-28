@@ -8,6 +8,7 @@ import {restoreCallOrder} from './beneficiary-order';
 import { sourceVersion } from '@/data/source-archive';
 import { env } from 'cloudflare:workers';
 import { encodeState, decodeState } from './codec';
+import {emailLogin,sessionUser} from './session';
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { State, Member, RuleError, check, businessDay } from './domain';
 import {accrueLateInterest} from './late-interest';
@@ -20,7 +21,7 @@ export async function readState(){const row=await db().prepare('SELECT state,ver
  const view=current?.takeover?reconcileTontine(state,await sourceArchive()):state;
  const now=new Date().toISOString();accrueLateInterest(view,businessDay(now,view.settings.timezone),now);
  return {state:view,version:row.version,owner:row.owner};}
-export async function authenticated(){const user=await getChatGPTUser();check(user,'Connexion requise.','Sign in required.',401);return user;}
+export async function authenticated(){const user=emailLogin()?await sessionUser():await getChatGPTUser();check(user,'Connexion requise.','Sign in required.',401);return user;}
 export async function context(){const user=await authenticated(),data=await readState();check(data,'Initialisez votre communauté.','Initialize your community.',404);const actor=signedMember(data.state,user);check(actor,'Activez votre dossier via le portail d’inscription.','Activate your profile via the registration portal.',403);return {...data,actor,user};}
 export function json(data:unknown,status=200){return Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});}
 export function fail(e:unknown){if(e instanceof RuleError)return json({error:e.message},e.status);console.error('thebest237: request failed',e instanceof Error?e.name:'error');return json({error:'Une erreur est survenue. Vérifiez l’état de l’opération avant de réessayer. | Something went wrong. Check the operation status before retrying.'},500);}

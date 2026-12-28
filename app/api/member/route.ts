@@ -1,4 +1,5 @@
-import {canManageIdentity,directoryEntry} from '@/lib/access-control';
+import {canManageIdentity,directoryEntry,changeLoginEmail} from '@/lib/access-control';
+import {endAllSessions} from '@/lib/session';
 import {goldHolding} from '@/lib/gold-operations';
 import {correctSource,correctedRecords} from '@/lib/sources/corrections';
 import {creditAssessment,proposedCreditPolicy} from '@/lib/credit';
@@ -30,6 +31,7 @@ export async function POST(req:Request){try{
  const email=String(p.email||'').trim().toLowerCase();check(!email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Email invalide.','Invalid email.');
  check(!email||!c.state.members.some(x=>x.id!==m.id&&x.email===email),'Adresse déjà affectée à un autre membre.','Email assigned to another member.');
  if(m.userId)check(email===m.email&&p.verified===true,'Un compte déjà lié nécessite une procédure de transfert dédiée.','A linked account needs a dedicated transfer procedure.');
+ changeLoginEmail(c.state,c.actor,m,email,new Date().toISOString(),uid());if(email!==m.email.toLowerCase())await endAllSessions(m.email);
  m.joined=p.joined||'';m.phone=String(p.phone||'').slice(0,40);m.email=email;m.accessVerified=!!p.verified&&!!email;
  c.state.audit.push({id:uid(),at:new Date().toISOString(),actor:c.actor.id,action:'verifyIdentity',detail:JSON.stringify({memberId:m.id,reason:p.reason,verified:m.accessVerified})});await saveState(c.state,c.version);return json({ok:true});
  }catch(e){return fail(e);}}

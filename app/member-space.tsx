@@ -1,7 +1,8 @@
 'use client';
 import React,{useState} from 'react';
-import {Dices,CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
+import {Dices,CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
 import {EntrySafety} from './member-security';
+import EmailLogin,{signOut} from './email-login';
 import AdmissionPanel from './admission-panel';
 import {activeCycle,businessDay,type State} from '@/lib/domain';
 import {turns,ordinary,orderLocked} from '@/lib/beneficiary-order';
@@ -17,7 +18,7 @@ export function Join({lang,toggle,reload,signedOut,preview,error,loading,explore
  const t=words(lang);
  return <main className="join-space">
  <header>{brand}<div><button className="language" onClick={toggle}><Globe size={16}/>{lang.toUpperCase()}</button>
- {!signedOut&&!loading&&<a title={t('Déconnexion','Sign out')} href="/signout-with-chatgpt?return_to=/inscription" target="_top"><LogOut size={18}/></a>}</div></header>
+ {!signedOut&&!loading&&<button aria-label={t('Déconnexion','Sign out')} title={t('Déconnexion','Sign out')} onClick={signOut}><LogOut size={18}/></button>}</div></header>
  <div className="join-window">
  <aside>
  <div className="join-emblem"><ShieldCheck size={22}/>THEBEST237</div>
@@ -29,8 +30,8 @@ export function Join({lang,toggle,reload,signedOut,preview,error,loading,explore
  {preview&&<div className="join-preview"><b>{t('Aperçu du bureau · envoi désactivé','Committee preview · submission disabled')}</b><a href="/">{t('Retour','Back')} →</a></div>}
  {error&&<div role="alert" className="notice error">{error} <button className="text-button" onClick={reload}>{t('Réessayer','Retry')}</button></div>}
  <EntrySafety lang={lang}/>{loading?<p role="status">{t('Ouverture de votre espace…','Opening your account…')}</p>:signedOut?<section className="join-form"><h1>{t('Connexion ou inscription','Sign in or register')}</h1>
- <p>{t('Utilisez votre compte ChatGPT personnel. À votre première visite, indiquez votre identifiant THEBEST237. Le bureau vérifiera votre demande.','Use your personal ChatGPT account. On your first visit, enter your THEBEST237 ID for the committee to verify.')}</p>
- <a className="button primary" href="/signin-with-chatgpt?return_to=/inscription" target="_top"><LockKeyhole size={16}/>{t('Continuer avec ChatGPT','Continue with ChatGPT')}</a>
+ <p>{t('Si le bureau a déjà vérifié votre adresse, votre espace s’ouvre directement. Sinon, vous pourrez envoyer votre demande juste après.','If the committee has verified your address, your space opens right away. If not, you can send your request next.')}</p>
+ <EmailLogin lang={lang} returnTo="/inscription" onDone={reload}/>
  <button className="text-button" onClick={explore}>{t('Explorer la démonstration','Explore the demo')}<ArrowRight size={15}/></button></section>:!error&&<AdmissionPanel lang={lang} demo={false} preview={preview} onUpdated={reload}/>}
  </div></div>{footer}</main>;
 }
@@ -41,7 +42,7 @@ export function MemberShell({privacy,lang,toggle,reload,state,id,go,page,childre
  return <div className="member-space"><header><div>{brand}<b>THEBEST237</b></div>
  <div>{privacy}<button className="icon-button" onClick={reload} aria-label={t('Actualiser','Refresh')}><RefreshCw size={17}/></button>
  <button className="language" onClick={toggle}><Globe size={16}/>{lang.toUpperCase()}</button>
- <a href="/signout-with-chatgpt?return_to=/" target="_top" title={t('Se déconnecter','Sign out')}><LogOut size={18}/></a></div></header>
+ <button className="icon-button" onClick={signOut} aria-label={t('Se déconnecter','Sign out')} title={t('Se déconnecter','Sign out')}><LogOut size={18}/></button></div></header>
  <nav>{links.map(([key,Icon,name])=><button key={key} onClick={()=>go(key)} aria-current={page===key?'page':undefined}><Icon size={17}/>{name}</button>)}</nav>
  <main className="content">{children}</main>{footer}</div>;
 }
