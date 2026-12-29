@@ -2,8 +2,8 @@
 import {canDecide} from '@/lib/dossiers';
 import React,{useMemo,useState} from 'react';
 import {Dices,ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search} from 'lucide-react';
-import {activeCycle,cycleParticipants,closingChecks,editableCycle,type State,type Member,monthAdd,type Cycle} from '@/lib/domain';
-import {orderLocked,turns} from '@/lib/beneficiary-order';
+import {activeCycle,cycleParticipants,closingChecks,editableCycle,type State,type Member,type Cycle} from '@/lib/domain';
+import {swapsClosed,turns} from '@/lib/beneficiary-order';
 import {goldHolding} from '@/lib/gold-operations';
 import {followUp} from '@/lib/follow-up';
 import {CHARTER as R} from '@/lib/charter';
@@ -19,7 +19,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const sessions=[...(c?.sessions||[])].sort((a,b)=>a.date.localeCompare(b.date)),rounds=sessions.filter(x=>x.type==='ordinary'),ages=sessions.filter(x=>x.type==='age');
  const open=sessions.filter(x=>x.status==='planned'&&(!c?.sheetReference||x.type!=='ordinary'||x.date>c.sheetReference.through)),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=open.find(x=>x.date===day)||past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
  const done=sessions.length-open.length,progress=sessions.length?Math.round(done*100/sessions.length):0;
- const locked=!!c&&(orderLocked(c)||day>=monthAdd(c.start,2)),review=c?turns(c).filter(v=>v.review):[];
+ const locked=!!c&&swapsClosed(c,day),review=c?turns(c).filter(v=>v.review):[];
  const checks=c&&read?closingChecks(s,c):null;
  const counts=useMemo(()=>{
   const dues=read?followUp(s,actor,day):[];
@@ -53,7 +53,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  if(president)add(t('Demandes d’accès au bureau','Officer access requests'),(s.adminAccessRequests||[]).filter(r=>r.status==='pending').length,()=>go('admin'));
  const status=!c?t('À ouvrir','Not opened'):c.status==='active'?t('En cours','Active'):c.takeover?t('Reprise à valider','Import pending'):c.rulesAccepted?t('Prêt pour le tirage','Ready for draw'):t('En préparation','Draft');
  const sign=()=>confirm(t('Approuver les règles','Approve rules'),'acceptRules',{confirm:true},t('Confirmez les engagements, le calendrier, les 3 AGE et la répartition des intérêts après décision de l’assemblée.','Confirm commitments, calendar, 3 assemblies and interest split following assembly approval.'));
- const draw=()=>confirm(t('Tirage de l’AGE d’ouverture','Opening assembly draw'),'draw',{},t('Le tirage est unique. Vérifiez les noms et les catégories. Les permutations seront bloquées dès la clôture de la 3e tontine et au plus tard après deux mois.','One draw only. Check names and categories. Swaps lock when meeting three closes or after two months, whichever comes first.'));
+ const draw=()=>confirm(t('Tirage de l’AGE d’ouverture','Opening assembly draw'),'draw',{},t('Le tirage est unique. Vérifiez les noms et les catégories. Les permutations seront bloquées après la 3e tontine (article 29).','One draw only. Check names and categories. Swaps lock after the third tontine (article 29).'));
  const title=(!c&&!planData)?t('Ouvrir un cycle','Start a cycle'):c?.name||planData?.name;
  const issues=checks?[['sessions',checks.meetings],['loans',checks.loans],['cash',checks.proposals],['payments',checks.payments],['tontine',checks.balance]] as const:[];
  const closedReady=checks&&issues.every(([,value])=>value===0)&&c?.status==='active';

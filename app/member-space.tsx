@@ -5,7 +5,7 @@ import {EntrySafety} from './member-security';
 import EmailLogin,{signOut} from './email-login';
 import AdmissionPanel from './admission-panel';
 import {activeCycle,businessDay,type State} from '@/lib/domain';
-import {turns,ordinary,orderLocked} from '@/lib/beneficiary-order';
+import {turns,ordinary,swapsClosed} from '@/lib/beneficiary-order';
 type Lang='fr'|'en';
 type Common={lang:Lang;toggle:()=>void;reload:()=>void};
 type InSpace={lang:Lang;state:State;id:string;go:(p:string)=>void};
@@ -61,7 +61,7 @@ export function MemberAgenda({state,id,lang,go,full=false}:InSpace&{full?:boolea
   <h3>{t('Mes passages','My turns')}</h3><div className="my-ranks">{own.map(v=><span key={v.rank}>#{v.rank} · {dateText(v.date,lang)}{v.review&&<b> · {t('À confirmer','To verify')}</b>}</span>)}</div>
   {!own.length&&<p className="muted">{t('Aucun rang attribué dans le cycle en cours.','No rank assigned for this cycle.')}</p>}
  </section>;
- return <><div className="page-heading"><div><p className="eyebrow">THEBEST237 / {c?.name}</p><h1>{t('Calendrier du cycle','Cycle calendar')}</h1><p>{rounds.length} {t('tontines','ordinary meetings')} · {all.length-rounds.length} AGE {c&&orderLocked(c)&&t(' · Ordre figé après la troisième tontine',' · Order fixed after meeting three')}</p></div></div>
+ return <><div className="page-heading"><div><p className="eyebrow">THEBEST237 / {c?.name}</p><h1>{t('Calendrier du cycle','Cycle calendar')}</h1><p>{rounds.length} {t('tontines','ordinary meetings')} · {all.length-rounds.length} AGE {c&&swapsClosed(c,day)&&t(' · Ordre figé après la troisième tontine',' · Order fixed after meeting three')}</p></div></div>
  <div className="member-switch">{[['all',t('Tout','All')],['upcoming',t('À venir','Upcoming')],['mine',t('Mes passages','My turns')],['age','AGE']].map(([key,name])=><button key={key} onClick={()=>set(key)} aria-pressed={filter===key}>{name}</button>)}</div>
  <section className="panel padded">{list.map(x=><div key={x.id} className="cycle-event" data-next={x.id===next?.id}><CalendarDays size={20}/><div><strong>{dateText(x.date,lang)}</strong>
  <p>{x.type==='age'?t('AGE · GOLD et grand remboursement','AGE · GOLD and repayment'):'Tontine '+(rounds.findIndex(y=>y.id===x.id)+1)}{x.id===next?.id?t(' · Prochaine réunion',' · Next meeting'):''}</p></div>

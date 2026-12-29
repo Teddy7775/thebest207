@@ -3,7 +3,7 @@ import {byEmail,changeLoginEmail,stripPrivateFields,canManageIdentity} from './a
 import {swapImpact} from './coordination.ts';
 import {cleanCategories,cleanStandings,type Standing,sameName,MAX_CATEGORIES,type Category} from './enrollment.ts';
 import {alignImportedTurns,assignTurns,payoutIssue,meetingTontine} from './tontine.ts';
-import {byTurn,ordinary,orderLocked,turns,type Turn} from './beneficiary-order.ts';
+import {byTurn,ordinary,orderLocked,swapsClosed,turns,type Turn} from './beneficiary-order.ts';
 import {ageAttendance,type AgeCalls} from './age-attendance.ts';
 import {marketHolding,marketLiquidity,savingsReturned,savingsHolding,decideBasis,recordGoldBasis,settleGoldPeriod} from './gold-operations.ts';
 import {applyMeetingBatch,meetingSnapshot} from './meetings.ts';
@@ -338,8 +338,8 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
   line.review=false;break;
  }
  case 'swap':{
-  permitted(actor,['president','secretary']);check(cycle&&cycle.drawn&&day<monthAdd(cycle.start,2),'Les permutations sont limitées aux deux premiers mois du cycle.','Swaps are limited to the first two calendar months of the cycle.');
-  check(!orderLocked(cycle),'Ordre verrouillé après la troisième séance ordinaire.','Order locked after the third ordinary meeting.',409);
+  permitted(actor,['president','secretary']);check(cycle&&cycle.drawn,'Le tirage n’a pas encore eu lieu.','The draw has not taken place yet.');
+  check(!swapsClosed(cycle,day),'Aucune permutation après la troisième tontine (article 29).','No swap after the third tontine (article 29).',409);
   let a=cycle.sessions.find(x=>x.id===p.a),b=cycle.sessions.find(x=>x.id===p.b);check(a&&b&&a!==b&&a.type==='ordinary'&&b.type==='ordinary'&&a.status==='planned'&&b.status==='planned','Séances non permutables.','These meetings cannot be swapped.');
   check(!s.entries.some(e=>(e.sessionId===a!.id||e.sessionId===b!.id)&&e.kind==='payout'),'Versement déjà engagé.','Payout already recorded.');check(!s.proposals.some(q=>q.kind==='payout'&&q.status==='pending'&&[a!.id,b!.id].includes(q.sessionId||'')),'Une attribution est en attente d’approbation.','A payout is awaiting approval.');check(!cycle.callOrder&&!cycle.takeover,'Ordre importé ou figé.','Imported or frozen order.');
   const impact=swapImpact(cycle,a.id,b.id);

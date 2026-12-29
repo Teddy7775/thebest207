@@ -73,7 +73,7 @@ Le centre de commande est la page d’accueil du bureau. Il regroupe le calendri
 
 - Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
 - L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
-- La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la clôture de la troisième tontine ordinaire, au plus tard à la limite des deux premiers mois. Les AGE ne comptent pas.
+- La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la troisième tontine ordinaire : dès sa clôture, ou le lendemain de sa date si elle n’est pas encore clôturée (article 29). Les AGE ne comptent pas.
 - Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
 
 ## Démarrage local
