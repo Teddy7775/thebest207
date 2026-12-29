@@ -7,7 +7,7 @@ import {turns} from '../lib/beneficiary-order.ts';
 const now='2026-07-04T21:00:00Z';
 function fixture(count=36){
  const s=emptyState();
- s.members=Array.from({length:count},(_,i)=>({id:'m'+i,name:'Membre '+i,email:i+'@example.com',role:['president','treasurer','secretary'][i]||'member',shares:i===5?2:i>=count-4?.5:1,groups:i===5?[2,8]:[1+i%9],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
+ s.members=Array.from({length:count},(_,i)=>({id:'m'+i,name:'Membre '+i,email:i+'@example.com',role:['president','investment_director','financial_secretary'][i]||'member',shares:i===5?2:i>=count-4?.5:1,groups:i===5?[2,8]:[1+i%9],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
  s.cycles=[{id:'c',name:'Cycle',start:'2026-07-04',end:'2027-06-19',amount:100000,status:'draft',drawn:false,rulesAccepted:true,sessions:schedule('2026-07-04','2027-06-19',['2026-07-04','2026-11-07','2027-03-13'])}];
  s.settings.distributionAccepted=true;return s;
 }

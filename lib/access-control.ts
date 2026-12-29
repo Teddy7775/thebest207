@@ -31,11 +31,11 @@ export function canSignIn(m?:Member){
 }
 export function canManageIdentity(actor:Member,target:Member){
  return actor.id!==target.id&&target.role!=='president'&&
- (actor.role==='president'||actor.role==='secretary'&&target.role==='member');
+ (actor.role==='president'||actor.role==='financial_secretary'&&target.role==='member');
 }
 export function directoryEntry(m:Member,viewer:Member){
  const {userId,sourceEmail,accessSuspended,...entry}=m;
- const registrar=['president','secretary'].includes(viewer.role);
+ const registrar=['president','financial_secretary'].includes(viewer.role);
  const contact=registrar||viewer.id===m.id;
  return {...entry,email:contact?entry.email:'',phone:contact?entry.phone:undefined,
   accountLinked:registrar?!!userId:undefined,accessSuspended:registrar?!!accessSuspended:undefined};
@@ -48,7 +48,7 @@ export function paymentView(p:Payment,actor:Member):Payment{
 }
 // Apply before any role-specific early return, including the current-cycle sandbox.
 export function stripPrivateFields(s:State,actor:Member){
- const registrar=['president','secretary'].includes(actor.role);
+ const registrar=['president','financial_secretary'].includes(actor.role);
  s.members=s.members.map(m=>directoryEntry(m,actor));
  s.admissions=registrar?(s.admissions||[]).filter(a=>a.status==='pending').map(a=>({
   id:a.id,status:a.status,at:a.at,memberCode:a.memberCode,userId:'',email:'',name:'',phone:'',sponsorCode:''
@@ -61,5 +61,5 @@ export function stripPrivateFields(s:State,actor:Member){
  return s;
 }
 export function canExport(role:string,csv:boolean){
- return role==='president'||csv&&['treasurer','auditor','financial_secretary','investment_director'].includes(role);
+ return role==='president'||csv&&['financial_secretary','investment_director'].includes(role);
 }

@@ -12,7 +12,7 @@ const refuses=(fn,pattern)=>assert.throws(fn,e=>pattern.test(e.message)||assert.
 const session=(id,date,type='ordinary',beneficiaries=[])=>({id,date,type,status:'planned',notes:'',attendance:{},beneficiaries});
 function fixture(){
  const s=emptyState();
- s.members=[['p','president'],['t','treasurer'],['f','financial_secretary'],['d','investment_director'],['a','member'],['b','member']].map(([id,role])=>({id,name:id,email:id+'@example.com',role,shares:1,groups:[1],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
+ s.members=[['p','president'],['t','financial_secretary'],['f','financial_secretary'],['d','investment_director'],['a','member'],['b','member']].map(([id,role])=>({id,name:id,email:id+'@example.com',role,shares:1,groups:[1],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
  s.cycles=[{id:'c',name:'Cycle',start:'2026-01-03',end:'2026-12-31',amount:100000,status:'active',drawn:true,rulesAccepted:true,sessions:[
   session('one','2026-07-04'),session('two','2026-07-18','ordinary',[{memberId:'a',weight:.25,ticket:'x'}]),session('age','2026-09-19','age'),session('next','2026-12-19','age')]}];
  s.settings.distributionAccepted=true;

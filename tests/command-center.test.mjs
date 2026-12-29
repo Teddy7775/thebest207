@@ -9,7 +9,7 @@ const plan={name:'Next',start,end:'2027-11-01',ageDates:[start,'2027-04-03','202
  participants:[{memberId:'a',shares:.5,groups:[1]},{memberId:'b',shares:1.5,groups:[2,3]}]};
 function fixture(){
  const s=emptyState();
- s.members=['president','secretary','member','member','auditor'].map((role,i)=>({id:['p','s','a','b','u'][i],name:role,role,active:true,shares:1,groups:[6],completedCycles:0,joined:'2025-01-01',email:'example'+i+'@example.test',docs:true,consent:true}));
+ s.members=['president','financial_secretary','member','member','investment_director'].map((role,i)=>({id:['p','s','a','b','u'][i],name:role,role,active:true,shares:1,groups:[6],completedCycles:0,joined:'2025-01-01',email:'example'+i+'@example.test',docs:true,consent:true}));
  return s;
 }
 const act=(s,id,action,p={})=>applyAction(s,id,action,p,now);

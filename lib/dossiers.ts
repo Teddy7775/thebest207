@@ -11,17 +11,18 @@ export type DossierMessage={id:string;at:string;by:string;text:string;files:Doss
 export type Dossier={id:string;subject:string;memberId?:string;defaultId?:string;createdBy:string;createdAt:string;closedAt?:string;closedBy?:string;messages:DossierMessage[]};
 export const MAX_FILES=3,MAX_FILE_BYTES=5*1024*1024;
 
-const officers:Role[]=['president','treasurer','financial_secretary'];
-const writers:Role[]=[...officers,'investment_director','secretary'];
-// The member concerned never reads the file, whatever their office. The
-// secretary has no access to individual debts elsewhere, nor here.
+const officers:Role[]=['president','financial_secretary'];
+const writers:Role[]=[...officers,'investment_director'];
+// The member concerned never reads the file, whatever their office.
 export const canReadDossier=(m:Member,d:Pick<Dossier,'memberId'|'defaultId'>)=>
- (writers.includes(m.role)||m.role==='auditor')&&d.memberId!==m.id&&!(m.role==='secretary'&&!!d.defaultId);
-export const canWriteDossier=(m:Member,d:Pick<Dossier,'memberId'|'defaultId'>)=>m.role!=='auditor'&&canReadDossier(m,d);
+ writers.includes(m.role)&&d.memberId!==m.id;
+export const canWriteDossier=(m:Member,d:Pick<Dossier,'memberId'|'defaultId'>)=>canReadDossier(m,d);
 // Joint decision: the project director (fund manager) and one finance officer.
-export const jointPair=(first:Member|undefined,second:Member)=>!!first&&first.id!==second.id&&
- [first,second].filter(m=>m.role==='investment_director').length===1&&[first,second].some(m=>officers.includes(m.role));
-export const canDecide=(s:State,actor:Member,m:DossierMessage)=>m.decision?.status==='pending'&&jointPair(s.members.find(v=>v.id===m.by),actor);
+// When the file is about the project director, both finance officers sign.
+export const jointPair=(first:Member|undefined,second:Member,concerned?:Member)=>!!first&&first.id!==second.id&&
+ [first,second].filter(m=>m.role==='investment_director').length===(concerned?.role==='investment_director'?0:1)&&[first,second].some(m=>officers.includes(m.role))&&[first,second].every(m=>writers.includes(m.role)&&m.id!==concerned?.id);
+const concernedBy=(s:State,m:DossierMessage)=>{const id=(s.dossiers||[]).find(d=>d.messages.some(v=>v.id===m.id))?.memberId;return s.members.find(v=>v.id===id);};
+export const canDecide=(s:State,actor:Member,m:DossierMessage)=>m.decision?.status==='pending'&&jointPair(s.members.find(v=>v.id===m.by),actor,concernedBy(s,m));
 
 function announce(s:State,actor:Member,now:string,d:Dossier){
  const to=s.members.filter(m=>m.active&&m.id!==actor.id&&canReadDossier(m,d)).map(m=>m.id);
@@ -58,13 +59,12 @@ export function applyDossierAction(s:State,actor:Member,action:string,p:any,now:
  }
  check(!d.closedAt,'Dossier classé : rouvrez-le d’abord.','File closed: reopen it first.');
  if(action==='postDossier'){
-  check(!p.decision||[...officers,'investment_director'].includes(actor.role),'Une décision est proposée par le gestionnaire des fonds ou un responsable financier.','A decision is proposed by the project director or a finance officer.',403);
   addMessage(s,actor,now,d,text(p.text,4000),p.decision?{status:'pending'}:undefined);return;
  }
  const m=d.messages.find(m=>m.id===p.messageId);
  check(action==='decideDossier'&&m?.decision?.status==='pending'&&typeof p.approve==='boolean'&&p.confirm===true,'Décision en attente requise.','A pending decision is required.',409);
  // The author may withdraw a proposal; anything else needs the other signature.
- check(jointPair(s.members.find(v=>v.id===m.by),actor)||!p.approve&&m.by===actor.id,'La décision exige deux personnes : le gestionnaire des fonds et un responsable financier du bureau.','A decision requires two people: the project director and a finance officer.',403);
+ check(jointPair(s.members.find(v=>v.id===m.by),actor,concernedBy(s,m))||!p.approve&&m.by===actor.id,'La décision exige deux personnes : le gestionnaire des fonds et un responsable financier du bureau.','A decision requires two people: the project director and a finance officer.',403);
  if(p.approve&&m.decision.seizure)executeSeizure(s,actor,now,d.defaultId!,m.decision.seizure);
  Object.assign(m.decision,{status:p.approve?'adopted':'rejected',by:actor.id,at:now});
  announce(s,actor,now,d);

@@ -10,7 +10,7 @@ import type {Cycle,Member,Proposal,Role,State} from './domain.ts';
 export type DefaultCase={id:string;memberId:string;kind:'loan'|'contribution';loanId?:string;items?:{cycleId:string;sessionId:string}[];amount:number;
  status:'pending'|'confirmed'|'rejected';reference:string;createdBy:string;createdAt:string;decidedBy?:string;decidedAt?:string;tontineHold?:number};
 export type Arrear={memberId:string;cycleId:string;sessionId:string;date:string;kind:'contribution'|'gold';remaining:number};
-const officers:Role[]=['president','treasurer','financial_secretary'];
+const officers:Role[]=['president','financial_secretary'];
 export const defaultOfficers:Role[]=[...officers,'investment_director'];
 const seizure=(d:DefaultCase)=>'seizure:'+d.id;
 
@@ -155,7 +155,7 @@ export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:
   check(d.status==='pending'&&typeof p.approve==='boolean'&&p.confirm===true,'Décision explicite requise sur un dossier en attente.','Explicit decision on a pending case required.');
   if(p.approve){
    const first=s.members.find(m=>m.id===d.createdBy);
-   check(jointPair(first,actor),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et un responsable financier du bureau.','A default requires two people: the project director and a committee finance officer.',403);
+   check(jointPair(first,actor,s.members.find(m=>m.id===d.memberId)),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et un responsable financier du bureau.','A default requires two people: the project director and a committee finance officer.',403);
    d.amount=defaultOutstanding(s,d);check(d.amount>0,'Cette dette est déjà réglée : rejetez le constat.','This debt is settled: reject the case.');
   }
   d.status=p.approve?'confirmed':'rejected';d.decidedBy=actor.id;d.decidedAt=now;

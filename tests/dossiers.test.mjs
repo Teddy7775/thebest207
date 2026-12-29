@@ -9,7 +9,7 @@ const act=(s,id,a,p,at=now)=>applyAction(s,id,a,p,at);
 const refuses=(fn,pattern)=>assert.throws(fn,e=>pattern.test(e.message)||assert.fail(e.message));
 function fixture(){
  const s=emptyState();
- s.members=[['p','president'],['t','treasurer'],['f','financial_secretary'],['d','investment_director'],['s','secretary'],['u','auditor'],['c','censor'],['a','member']].map(([id,role])=>({id,name:'Nom '+id,email:id+'@example.com',role,shares:1,groups:[1],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
+ s.members=[['p','president'],['t','financial_secretary'],['f','financial_secretary'],['d','investment_director'],['s','member'],['u','member'],['c','member'],['a','member']].map(([id,role])=>({id,name:'Nom '+id,email:id+'@example.com',role,shares:1,groups:[1],active:true,completedCycles:2,joined:'2024-01-01',docs:true,consent:false}));
  return s;
 }
 const opened=(p={})=>act(fixture(),'d','openDossier',{subject:'Projet immobilier',text:'Premier message',...p});
@@ -17,7 +17,7 @@ const files=(s,id)=>visibleState(s,s.members.find(m=>m.id===id)).dossiers.length
 
 test('un dossier est lisible par le bureau, jamais par un membre ni par la personne concernée',()=>{
  const s=opened();
- assert.deepEqual(['p','t','f','d','s','u','c','a'].map(id=>files(s,id)),[1,1,1,1,1,1,0,0]);
+ assert.deepEqual(['p','t','f','d','s','u','c','a'].map(id=>files(s,id)),[1,1,1,1,0,0,0,0]);
  assert.deepEqual(['p','t'].map(id=>files(opened({memberId:'t'}),id)),[1,0]);
  refuses(()=>act(opened({memberId:'t'}),'t','postDossier',{id:opened().dossiers[0].id,text:'x'}),/introuvable/);
  refuses(()=>act(s,'u','postDossier',{id:s.dossiers[0].id,text:'x'}),/introuvable/);
@@ -27,12 +27,11 @@ test('une décision est adoptée par le gestionnaire des fonds et un responsable
  let s=opened();const id=s.dossiers[0].id;
  s=act(s,'t','postDossier',{id,text:'Réserver 10 000 $',decision:true});
  const messageId=s.dossiers[0].messages[1].id,yes={id,messageId,approve:true,confirm:true};
- for(const who of ['t','p','f','s'])refuses(()=>act(s,who,'decideDossier',yes),/deux personnes/);
+ for(const who of ['t','p','f'])refuses(()=>act(s,who,'decideDossier',yes),/deux personnes/);refuses(()=>act(s,'s','decideDossier',yes),/introuvable/);
  refuses(()=>act(s,'p','closeDossier',{id,closed:true}),/attend encore/);
  s=act(s,'d','decideDossier',yes);
  assert.deepEqual([s.dossiers[0].messages[1].decision.status,s.dossiers[0].messages[1].decision.by],['adopted','d']);
  refuses(()=>act(s,'d','decideDossier',{...yes,approve:false}),/en attente/);
- refuses(()=>act(s,'s','postDossier',{id,text:'x',decision:true}),/responsable financier/);
  s=act(s,'p','closeDossier',{id,closed:true});
  refuses(()=>act(s,'d','postDossier',{id,text:'x'}),/classé/);
 });

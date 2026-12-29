@@ -2,7 +2,7 @@ import {allocate,check,type State,type Member} from './domain.ts';
 import type {SourceArchive} from './sources/model.ts';
 import {correctedRecords} from './sources/corrections.ts';
 
-export const goldReaders=['president','treasurer','financial_secretary','investment_director','auditor'];
+export const goldReaders=['president','financial_secretary','investment_director'];
 type Control={ref:string;message:string;memberId?:string;difference?:number};
 export type GoldPeriod={id:string;date:string;factor:number|null;factorRef:string;factorFormula:string;marketSheet:string;pool:number|null;deployed:number|null;marketInterest:number|null;managementExpected:number|null;principal:number|null;interest:number|null;repaid:number|null;due:number|null;nextPrincipal:number|null;nextInterest:number|null;checks:Control[]};
 export type GoldAllocation={id:string;accountId:string;periodId:string;opening:number;net:number;sourceNet:number;sourceInterest:number;interest:number;closing:number;factor:number|null;refs:string[];movementIds:string[];formula:string;issues:Control[]};

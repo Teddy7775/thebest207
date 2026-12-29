@@ -45,7 +45,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 **Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
 
-1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
+1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétaire financier choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
 2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
@@ -54,7 +54,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 14
 
-Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, les habilitations et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
+Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, le renouvellement du bureau et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
 
 - Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
 - Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
@@ -71,7 +71,7 @@ Le centre de commande est la page d’accueil du bureau. Il regroupe le calendri
 
 ## Version 12
 
-- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
+- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétaire financier vérifie et valide la demande. Le code membre seul ne donne aucun accès.
 - L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
 - La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la troisième tontine ordinaire : dès sa clôture, ou le lendemain de sa date si elle n’est pas encore clôturée (article 29). Les AGE ne comptent pas.
 - Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
@@ -174,6 +174,23 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   l’adresse de la présidence, en minuscules.
 - RESEND_API_URL remplace l’adresse du service d’envoi pour les essais locaux.
 
+### Bureau et renouvellement (lib/bureau.ts)
+
+- Trois fonctions seulement gèrent l’association : présidence, secrétaire financier et
+  directeur des projets (fonds d’investissement). Toute autre personne est un membre et
+  ne voit que son propre dossier. Les anciennes fonctions (trésorerie, secrétariat,
+  censeur, contrôle) enregistrées auparavant ne donnent plus aucun droit.
+- Le secrétaire financier reprend le secrétariat, l’appel et les sanctions.
+- Le renouvellement nomme les trois personnes ensemble, avec la référence du vote. Une
+  personne du bureau propose, une autre confirme. Tout change alors d’un seul coup, et
+  chaque personne dont la fonction change doit se reconnecter avec sa propre adresse.
+- La présidence nomme seule uniquement quand aucun autre responsable ne peut confirmer,
+  par exemple pour le premier bureau. L’historique des bureaux l’indique.
+- Si un défaut concerne le directeur des projets, la présidence et le secrétaire
+  financier signent ensemble.
+- Ces droits valent dans l’application. L’accès au compte d’hébergement, qui contient la
+  base, se transmet séparément à chaque renouvellement.
+
 ### Catégories, participants et rapport du tirage (lib/enrollment.ts, lib/draw-report.ts)
 
 - La préparation du cycle suit quatre étapes : calendrier, catégories, participants,
@@ -223,7 +240,7 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
 - Les messages ne se modifient pas et ne se suppriment pas. Une décision est adoptée
   par deux personnes : le directeur des projets et un responsable financier.
 - La personne concernée ne lit pas son dossier. Le contrôle des comptes lit sans
-  écrire. Le secrétariat ne voit pas les dossiers de défaut.
+  écrire.
 
 ### Journal et sauvegardes (lib/journal.ts, app/api/journal)
 

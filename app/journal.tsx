@@ -8,7 +8,7 @@ const PAGE=50;
 export default function Journal({state:s,actor,lang,demo,label}:{state:State;actor:Member;lang:'fr'|'en';demo:boolean;label:(key:string)=>string}){
  const fr=lang==='fr',t=(f:string,e:string)=>fr?f:e,fmt=(n:number)=>new Intl.NumberFormat(fr?'fr-FR':'en-US',{style:'currency',currency:'USD'}).format(n/100);
  const [filter,setFilter]=useState(()=>({...emptyFilter,cycleId:activeCycle(s)?.id||s.cycles.at(-1)?.id||''})),[page,setPage]=useState(0),[saved,setSaved]=useState<Check|null>(null),[failed,setFailed]=useState('');
- const reader=['president','treasurer','auditor','financial_secretary','investment_director'].includes(actor.role);
+ const reader=['president','financial_secretary','investment_director'].includes(actor.role);
  const all=useMemo(()=>journalRows(s),[s]),rows=useMemo(()=>filterJournal(s,all,filter),[s,all,filter]),sum=journalTotals(rows);
  useEffect(()=>{if(demo||!reader)return;let live=true;fetch('/api/journal',{cache:'no-store'}).then(async r=>{const d=await r.json() as Check&{error?:string};if(!r.ok)throw Error(d.error);if(live)setSaved(d);}).catch((e:Error)=>{if(live)setFailed(e.message);});return()=>{live=false;};},[demo,reader,s]);
  const set=(patch:Partial<typeof filter>)=>{setFilter({...filter,...patch});setPage(0);};

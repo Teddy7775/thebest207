@@ -17,7 +17,7 @@ export default function Report(){
  useEffect(()=>{if(localStorage.getItem('thebest237-language')==='en')setLang('en');load();},[load]);
  const fmt=(cents:number)=>new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-US',{style:'currency',currency:'USD',minimumFractionDigits:cents%100?2:0}).format(cents/100);
  const date=(d:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{weekday:'short',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
- const role:Record<string,string>={president:t('Présidence','President'),secretary:t('Secrétariat','Secretary'),treasurer:t('Trésorerie','Treasurer'),censor:t('Censeur','Censor')};
+ const role:Record<string,string>={president:t('Présidence','President'),financial_secretary:t('Secrétaire financier','Financial secretary'),investment_director:t('Directeur des projets','Project director')};
  function save(rows:unknown[][],name:string){const url=URL.createObjectURL(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  if(!r)return <div className="rp"><main className="rp-wait">{blocked?<><h1>{t('Rapport du tirage','Draw report')}</h1><p>{blocked.status===401?t('Connectez-vous pour l’ouvrir.','Sign in to open it.'):blocked.error.split(' | ')[lang==='fr'?0:1]||blocked.error}</p>{blocked.status===401?<EmailLogin lang={lang} returnTo="/tirage/rapport" onDone={load}/>:<a className="rp-button" href="/"><ArrowLeft size={16}/>{t('Retour à mon espace','Back to my space')}</a>}</>:<p>{t('Ouverture…','Opening…')}</p>}</main></div>;
  const share=(w:number)=>w<1?' ('+String(w).replace('.',lang==='fr'?',':'.')+')':'';
@@ -42,6 +42,6 @@ export default function Report(){
    {r.live?<><p>{t('Tirage en direct : ','Live draw: ')}{r.live.contributions} {t('participations sur','contributions out of')} {r.live.expected} {t('membres','members')}{r.live.byCommittee>0&&', '+t('dont ','including ')+r.live.byCommittee+t(' saisies par le bureau',' entered by the committee')}. {t('Chaque membre peut refaire le calcul depuis la page du tirage.','Every member can redo the calculation from the draw page.')}</p>
     <p className="rp-hash">{t('Empreinte du secret : ','Secret fingerprint: ')}{r.live.commitment}<br/>{t('Empreinte de la liste : ','List fingerprint: ')}{r.live.listHash}</p>
     {r.live.cancelled.map(c=><p key={c.at}>{t('Tirage annulé auparavant par ','Earlier draw cancelled by ')}{c.by} : {c.reason}</p>)}</>:<p>{t('Tirage fait en un clic par le bureau, sans participation des membres ni preuve vérifiable.','One-click draw by the committee, without member contributions or a verifiable proof.')}</p>}
-   <div className="rp-sign">{['president','secretary','treasurer','censor'].map(k=><div key={k}><b>{role[k]}</b><span>{r.officers.filter(o=>o.role===k).map(o=>o.name).join(', ')||' '}</span></div>)}</div></section>
+   <div className="rp-sign">{['president','financial_secretary','investment_director'].map(k=><div key={k}><b>{role[k]}</b><span>{r.officers.filter(o=>o.role===k).map(o=>o.name).join(', ')||' '}</span></div>)}</div></section>
  </main></div>;
 }

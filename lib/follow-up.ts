@@ -1,8 +1,8 @@
 import {lateCharged} from './late-interest.ts';
 import {activeCycle,cycleParticipants,dateAdd,businessDay,type State,type Member,type Cycle} from './domain.ts';
 
-export const canReadFollowUp=(role:string)=>['president','treasurer','financial_secretary','investment_director','auditor','member'].includes(role);
-export const canRemind=(role:string)=>['president','treasurer','financial_secretary'].includes(role);
+export const canReadFollowUp=(role:string)=>['president','financial_secretary','investment_director','member'].includes(role);
+export const canRemind=(role:string)=>['president','financial_secretary'].includes(role);
 export type Obligation={id:string;memberId:string;date:string;kind:'contribution'|'gold'|'fine'|'loan';expected:number;paid:number;remaining:number;status:'overdue'|'today'|'upcoming'|'settled';timing:'on_time'|'late'|'unknown'|'pending';sessionId?:string};
 // This is an explained follow-up view, never a replacement for verified credit underwriting.
 export function followUp(s:State,actor:Member,day:string):Obligation[]{

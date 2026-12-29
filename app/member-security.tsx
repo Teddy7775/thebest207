@@ -15,7 +15,7 @@ export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:Stat
  const shown=list.filter(m=>(!status||state(m)===status)&&(m.name+' '+m.memberCode).toLowerCase().includes(query.trim().toLowerCase()));
  const m=shown.find(x=>x.id===selected);
  const canEdit=m&&canManageIdentity(actor,m);
- const recent=s.audit.filter(a=>['secureAccount','admissionDecision','updateMember','decideAdminAccess','verifyIdentity'].includes(a.action)).slice(-8).reverse();
+ const recent=s.audit.filter(a=>['secureAccount','admissionDecision','updateMember','decideBureau','proposeBureau','verifyIdentity'].includes(a.action)).slice(-8).reverse();
  function decision(target:Member,operation:'verify'|'suspend'|'restore',label:string){
   return <details key={target.id+operation}><summary>{label}</summary>
    <form className="decision-form" onSubmit={async e=>{
@@ -42,7 +42,7 @@ export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:Stat
   </div>}
   {president&&!!recent.length&&<details><summary>{t('Derniers contrôles d’accès','Recent access checks')}</summary>{recent.map(a=>{
    let info:any={};try{info=JSON.parse(a.detail);}catch{}
-   const action=({verify:t('Courriel vérifié','Email verified'),suspend:t('Suspension','Suspension'),restore:t('Rétablissement','Access restored'),admissionDecision:t('Inscription','Registration'),verifyIdentity:t('Identité','Identity'),updateMember:t('Habilitations','Permissions'),decideAdminAccess:t('Mandat','Appointment')} as Record<string,string>)[info.operation||a.action];
+   const action=({verify:t('Courriel vérifié','Email verified'),suspend:t('Suspension','Suspension'),restore:t('Rétablissement','Access restored'),admissionDecision:t('Inscription','Registration'),verifyIdentity:t('Identité','Identity'),updateMember:t('Habilitations','Permissions'),proposeBureau:t('Renouvellement proposé','Renewal proposed'),decideBureau:t('Renouvellement du bureau','Committee renewal')} as Record<string,string>)[info.operation||a.action];
    return <p key={a.id}>{a.at.slice(0,10)} · {action} · {s.members.find(x=>x.id===info.id||x.id===info.memberId)?.memberCode||a.id.slice(0,8)} · {s.members.find(x=>x.id===a.actor)?.name}</p>;
   })}</details>}
  </div>;

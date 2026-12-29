@@ -5,7 +5,7 @@ import { check } from '@/lib/domain';
 import { sourceArchive } from '@/lib/sources/archive';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{
- const ctx=await context();check(['president','treasurer','auditor','financial_secretary','investment_director'].includes(ctx.actor.role),'Accès financier du bureau requis.','Committee financial access required.',403);
+ const ctx=await context();check(['president','financial_secretary','investment_director'].includes(ctx.actor.role),'Accès financier du bureau requis.','Committee financial access required.',403);
  const a=await sourceArchive(),url=new URL(req.url),mode=url.searchParams.get('mode');
  const rawAccess=ctx.actor.role==='president';
  if(mode==='export'||mode==='sheet')check(rawAccess,'Classeur brut réservé à la présidence.','Raw workbook is restricted to the president.',403);

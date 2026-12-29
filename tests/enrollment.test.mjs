@@ -7,7 +7,7 @@ import {calendarRows,drawReport,reportCycle,resultRows} from '../lib/draw-report
 const now='2027-01-30T18:00:00Z',dates={start:'2027-01-30',end:'2027-12-18',ageDates:['2027-01-30','2027-05-15','2027-08-21']};
 function base(){
  const s=emptyState();
- s.members=[['p','president','Paul Exemple'],['s','secretary','Sara Exemple'],['m','member','Marthe Élise Exemple']].map(([id,role,name],i)=>({id,name,role,email:id+'@example.test',memberCode:'TB237-0000'+(i+1),shares:1,groups:[1],active:true,completedCycles:1,joined:'2024-01-01',docs:true,consent:false}));
+ s.members=[['p','president','Paul Exemple'],['s','financial_secretary','Sara Exemple'],['m','member','Marthe Élise Exemple']].map(([id,role,name],i)=>({id,name,role,email:id+'@example.test',memberCode:'TB237-0000'+(i+1),shares:1,groups:[1],active:true,completedCycles:1,joined:'2024-01-01',docs:true,consent:false}));
  return s;
 }
 const categories=[{name:'Anciens',rule:'Article 28'},{name:'Seconds noms',rule:''},{name:'Nouveaux',rule:''}];

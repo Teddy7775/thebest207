@@ -53,7 +53,7 @@ export function requireCredit(s:State,memberId:string,amount:number,now:string,e
  const a=creditAssessment(s,memberId,now,excludeLoanId);check(!a.blockers.length&&amount<=a.capacity,'Prêt hors capacité vérifiée. Consultez l’analyse de capacité et actualisez le dossier.','Loan exceeds verified capacity. Review the capacity assessment and update the profile.');return a;
 }
 export function applyCreditAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
- let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const finance=['president','treasurer','financial_secretary','investment_director'].includes(actor.role);
+ let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const finance=['president','financial_secretary','investment_director'].includes(actor.role);
  if(action==='setCreditPolicy'){
   check(actor.role==='president','Présidence requise.','President required.',403);check(p.confirm===true,'Validation explicite requise.','Explicit approval required.');
   check([p.goldPercent,p.tontinePercent].every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&Number.isInteger(p.validDays)&&p.validDays>=1&&p.validDays<=90,'Ratios (0–100 %) ou durée de vérification (1–90 jours) invalides.','Invalid ratios (0–100%) or verification period (1–90 days).');

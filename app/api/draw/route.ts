@@ -5,7 +5,7 @@ import {authenticated,body,context,db,fail,json,saveState} from '@/lib/server';
 export const dynamic='force-dynamic';
 type Data={cycle:string;openedAt:string;openedBy:string;list:DrawList;listHash:string;commitment:string;names:Record<string,string>;categories?:Category[];cancelled?:{at:string;by:string;reason:string}};
 type Row={id:string;cycle:string;status:'open'|'closed'|'revealed'|'cancelled';rehearsal:number;active:number|null;secret:string;data:string;proof:string|null;reveal_at:string|null};
-const managers=['president','secretary'];
+const managers=['president','financial_secretary'];
 const latest=()=>db().prepare("SELECT * FROM draws WHERE active=1 OR (status='revealed' AND rehearsal=0) ORDER BY active DESC,created_at DESC LIMIT 1").first<Row>();
 const contributions=async(id:string)=>(await db().prepare('SELECT member AS memberId,value,author AS "by" FROM draw_contributions WHERE draw=? ORDER BY member').bind(id).all<Contribution>()).results;
 const stampOf=(user:string,row:Row|null,count:number)=>sha256(JSON.stringify([user,row?.id,row?.status,row?.active,count]));
@@ -27,7 +27,7 @@ export async function GET(req:Request){try{
 export async function POST(req:Request){try{
  const input=await body(req),ctx=await context(),{actor,state}=ctx,manage=managers.includes(actor.role),now=new Date().toISOString();
  if(input.action==='open'){
-  check(manage,'Seuls la présidence et le secrétariat ouvrent un tirage.','Only the president or secretary can open a draw.',403);
+  check(manage,'Seuls la présidence et le secrétariat financier ouvrent un tirage.','Only the president or financial secretary can open a draw.',403);
   const rehearsal=input.rehearsal===true,cycle=rehearsal?activeCycle(state):drawableCycle(state,actor,now);
   check(cycle,'Aucun cycle en cours.','No current cycle.');
   const list=drawList(state,cycle,rehearsal),secret=newSecret();
@@ -54,7 +54,7 @@ export async function POST(req:Request){try{
   check(res.meta.changes===1,'Participation déjà enregistrée ou tirage lancé.','Already recorded, or the draw has started.',409);
   return json({ok:true});
  }
- check(manage,'Seuls la présidence et le secrétariat conduisent le tirage.','Only the president or secretary can run the draw.',403);
+ check(manage,'Seuls la présidence et le secrétariat financier conduisent le tirage.','Only the president or financial secretary can run the draw.',403);
  if(input.action==='finish'){
   await db().prepare("UPDATE draws SET active=NULL WHERE id=? AND status='revealed'").bind(row.id).run();return json({ok:true});
  }

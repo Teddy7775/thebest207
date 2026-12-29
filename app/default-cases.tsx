@@ -3,14 +3,14 @@ import React from 'react';
 import {ShieldCheck} from 'lucide-react';
 import {balance,type Member,type State} from '@/lib/domain';
 import {arrearsOf,defaultAdvance,defaultOutstanding,tontineEntitlement,type DefaultCase} from '@/lib/defaults';
-import {canDecide} from '@/lib/dossiers';
+import {canDecide,jointPair} from '@/lib/dossiers';
 import {lateOwed} from '@/lib/late-interest';
 import {goldHolding} from '@/lib/gold-operations';
 type Field={name:string;label:string;type?:string;value?:string|number|boolean;options?:{value:string;label:string}[];required?:boolean;help?:string};
 export type OpenForm=(m:{title:string;description?:string;fields?:Field[];action:string;payload?:Record<string,unknown>;confirm?:string;submit?:string})=>void;
 type Props={state:State;actor:Member;lang:'fr'|'en';day:string;open:OpenForm};
 const tools=(lang:'fr'|'en')=>({t:(f:string,e:string)=>lang==='fr'?f:e,fmt:(n:number)=>new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-US',{style:'currency',currency:'USD'}).format(n/100)});
-const finance=(m:Member)=>['president','treasurer','financial_secretary'].includes(m.role);
+const finance=(m:Member)=>['president','financial_secretary'].includes(m.role);
 
 // Buttons shown next to one overdue line of the follow-up table.
 export function ArrearActions({state:s,actor,lang,day,open,row}:Props&{row:{memberId:string;kind:string;id:string;sessionId?:string;remaining:number}}){
@@ -48,7 +48,7 @@ export default function DefaultCases({state:s,actor,lang,day,open}:Props){
  {!list.length&&<p className="muted">{t('Aucun défaut constaté.','No defaults recorded.')}</p>}
  {list.map(d=>{
   const due=defaultOutstanding(s,d),advanced=defaultAdvance(s,d),held=goldHolding(s,d.memberId,day),turns=tontineEntitlement(s,d.memberId),act=officer&&d.memberId!==actor.id;
-  const first=s.members.find(m=>m.id===d.createdBy),second=act&&actor.id!==d.createdBy&&(first?.role==='investment_director'?finance(actor):actor.role==='investment_director');
+  const first=s.members.find(m=>m.id===d.createdBy),second=act&&actor.id!==d.createdBy&&jointPair(first,actor,s.members.find(m=>m.id===d.memberId));
   const file=s.dossiers?.find(v=>v.defaultId===d.id),pending=file?.messages.find(m=>m.decision?.status==='pending'&&m.decision.seizure),loan=s.loans.find(l=>l.id===d.loanId);
   const sign=(approve:boolean)=>open({title:approve?t('Signer la saisie','Sign the seizure'):t('Rejeter la saisie','Reject the seizure'),action:'decideDossier',payload:{id:file!.id,messageId:pending!.id,approve},description:name(d.memberId)+' · '+pending!.text,submit:approve?t('Signer et exécuter','Sign and execute'):t('Rejeter','Reject'),confirm:approve?t('J’approuve. La saisie sera exécutée immédiatement.','I approve. The seizure runs immediately.'):t('Je confirme le rejet.','I confirm the rejection.')});
   return <article className="intention-card" key={d.id}><div className="panel-heading"><strong>{name(d.memberId)} · {fmt(due)}</strong><span className={'status '+(d.status==='pending'?'gold':due?'red':'green')}>{d.status==='pending'?t('En attente du second avis','Awaiting second approval'):due?t('Défaut constaté','Default recorded'):t('Réglé','Settled')}</span></div>

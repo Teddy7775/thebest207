@@ -5,6 +5,7 @@ import { sourceArchive } from '@/lib/sources/archive';
 import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
 import {journalWrites,runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket, backup } from '@/lib/server';
+import {movedOffices} from '@/lib/bureau';
 import {trustedEmail} from '@/lib/access-control';
 import {emailLogin,endAllSessions,sendMail} from '@/lib/session';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
@@ -44,6 +45,8 @@ export async function POST(req:Request){try{
    if(emailLogin()&&before.email&&trustedEmail(before)&&after.email!==before.email)notify=before.email;
   }
  }
+ // New officers get their own access; former ones lose theirs at once, on every device.
+ if(['proposeBureau','decideBureau'].includes(input.action))for(const m of movedOffices(ctx.state,s))await endAllSessions(m.email);
  s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
  if(input.action==='closeCycle'){
   const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;

@@ -18,7 +18,7 @@ export function submitAdmission(original:State,user:{userId:string;email:string}
  s.admissions=s.admissions||[];s.admissions.push(r);s.audit.push({id:uid(),at:now,actor:'application',action:'admissionRequested',detail:JSON.stringify({id:r.id,memberCode:r.memberCode})});return s;
 }
 export function decideAdmission(original:State,actor:Member,p:any,now=new Date().toISOString()){
- const s=structuredClone(original);check(['president','secretary'].includes(actor.role),'Présidence ou secrétariat requis.','President or secretary required.',403);const r=s.admissions?.find(r=>r.id===p.id);check(r&&r.status==='pending','Demande déjà traitée ou absente.','Application already processed or missing.');
+ const s=structuredClone(original);check(['president','financial_secretary'].includes(actor.role),'Présidence ou secrétariat financier requis.','President or financial secretary required.',403);const r=s.admissions?.find(r=>r.id===p.id);check(r&&r.status==='pending','Demande déjà traitée ou absente.','Application already processed or missing.');
  const reason=text(p.reason,1000);check(reason.length>=8,'Référence de contrôle requise.','Review reference required.');check(['approved','rejected'].includes(p.decision),'Décision invalide.','Invalid decision.');
  if(p.decision==='approved'){
   check(p.identityVerified===true,'Vérifiez l’identité du demandeur.','Verify the applicant’s identity.');check(actor.userId!==r.userId,'Validation indépendante obligatoire.','Independent approval required.',403);check(r.existingCode||s.members.length<250,'Limite de membres atteinte.','Member limit reached.');

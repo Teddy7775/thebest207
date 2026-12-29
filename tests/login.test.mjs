@@ -7,7 +7,7 @@ import {cleanEmail,codeMessage,digest,mailUserId,newCode} from '../lib/login.ts'
 const u=email=>({userId:mailUserId(email),email});
 function base(){
  const s=emptyState();
- s.members=[['p','president'],['s','secretary'],['t','treasurer'],['a','member'],['b','member']].map(([id,role],i)=>({id,name:'Nom '+id,role,email:id+'@example.test',memberCode:'TB237-0000'+(i+1),active:true,shares:1,groups:[1],accessVerified:id==='p'?undefined:true,userId:id==='p'?'login-p':undefined}));
+ s.members=[['p','president'],['s','financial_secretary'],['t','investment_director'],['a','member'],['b','member']].map(([id,role],i)=>({id,name:'Nom '+id,role,email:id+'@example.test',memberCode:'TB237-0000'+(i+1),active:true,shares:1,groups:[1],accessVerified:id==='p'?undefined:true,userId:id==='p'?'login-p':undefined}));
  return s;
 }
 const verify=(s,actor,id,email)=>applyAction(s,actor,'secureAccount',{operation:'verify',id,email,reason:'Appel au numéro connu',confirm:true});

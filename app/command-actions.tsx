@@ -19,7 +19,7 @@ function Policy({s,lang,act,busy}:Props){
 export default function CommandActions(props:Props){
  const {s,actor,lang,day,section,selectSection,go,busy,act,fmt}=props;
  const t=(f:string,e:string)=>lang==='fr'?f:e;
- const c=activeCycle(s),president=actor.role==='president',manage=president||actor.role==='secretary';
+ const c=activeCycle(s),president=actor.role==='president',manage=president||actor.role==='financial_secretary';
  const date=(iso:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso+'T12:00Z'));
  const rounds=c?ordinary(c):[],planned=rounds.filter(x=>x.status==='planned');
  const [left,A]=useState(''),[right,B]=useState(''),[end,setEnd]=useState(c?.end||'');
@@ -35,7 +35,7 @@ export default function CommandActions(props:Props){
   ['order',ListOrdered,t('Ordre de passage','Turn order'),!!c,review.length],
   ['dates',CalendarDays,t('Durée du cycle','Cycle duration'),!!c,0],
   ['credit',Landmark,t('Politique de crédit','Credit policy'),president,0],
-  ['access',ShieldCheck,t('Habilitations','Permissions'),true,president?s.adminAccessRequests?.filter(x=>x.status==='pending').length:0]
+  ['access',ShieldCheck,t('Bureau & accès','Committee & access'),true,s.renewal&&s.renewal.by!==actor.id?1:0]
  ] as const;
  const active=tabs.find(v=>v[0]===section&&v[3]);
  const last=c?.sessions.map(x=>x.date).sort().at(-1);
@@ -59,9 +59,9 @@ export default function CommandActions(props:Props){
   <div className="decision-tabs">{tabs.map(([id,Icon,label,show,count])=>show&&<button key={id} aria-expanded={id===section} onClick={()=>selectSection(section===id?'':id)}><Icon size={17}/>{label}{!!count&&<b>{count}</b>}</button>)}</div>
   {active&&<div className="decision-body" data-protect="" key={section}>
    {section==='security'&&manage&&<SecurityDesk {...{s,actor,lang,act,busy,go}} initial={props.dossierId}/>}
-   {section==='access'&&president&&<div className="cc-row"><label className="form-field"><span>{t('Droits et garanties individuels','Individual permissions and documents')}</span>
+   {section==='access'&&president&&<div className="cc-row"><label className="form-field"><span>{t('Garanties et engagements d’un membre','A member’s documents and commitments')}</span>
     <select value={memberId} onChange={e=>pickMember(e.target.value)}><option value="">{t('Choisir un membre','Choose member')}</option>{s.members.filter(m=>m.active).map(m=><option key={m.id} value={m.id}>{m.name} · {m.memberCode||m.id}</option>)}</select></label>
-    <button className="button secondary" disabled={busy||!s.members.some(m=>m.active&&m.id===memberId)} onClick={()=>props.permissions(memberId)}>{t('Examiner les droits','Review permissions')}</button>
+    <button className="button secondary" disabled={busy||!s.members.some(m=>m.active&&m.id===memberId)} onClick={()=>props.permissions(memberId)}>{t('Ouvrir','Open')}</button>
    </div>}
    {section==='access'&&<AdminCenter state={s} {...{actor,lang,act,busy}}/>}
    {section==='credit'&&president&&<><p>{t('Impact : capacité d’emprunt, contrôle des demandes et réserve GOLD. Les prêts déjà comptabilisés sont conservés.','Affects borrowing capacity, application checks and the GOLD reserve. Booked loans are preserved.')}</p><Policy {...props}/></>}

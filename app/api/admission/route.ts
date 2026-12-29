@@ -6,7 +6,7 @@ export const dynamic='force-dynamic';
 export async function GET(){try{
  const u=await authenticated(),data=await readState();
  check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);
- const {state,version}=data,actor=signedMember(state,u),office=!!actor&&['president','secretary'].includes(actor.role);
+ const {state,version}=data,actor=signedMember(state,u),office=!!actor&&['president','financial_secretary'].includes(actor.role);
  if(!actor&&(linkedAccount(state,u.userId)||state.members.some(m=>m.userId===u.userId)))return json({blocked:true,requests:[]});
  const requests=(state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>{
   const summary={memberCode:r.memberCode,status:r.status,existingCode:r.existingCode,at:r.at};

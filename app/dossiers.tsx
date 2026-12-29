@@ -12,7 +12,7 @@ export default function Dossiers({state:s,actor,lang,demo,busy,open,act,send}:Pr
  const name=(id?:string)=>s.members.find(m=>m.id===id)?.name||t('Bureau','Committee'),when=(at:string)=>new Date(at).toLocaleString(fr?'fr-FR':'en-US',{timeZone:s.settings.timezone,dateStyle:'medium',timeStyle:'short'});
  const title=(d:Dossier)=>{const parts=d.subject.split(' / ');return d.defaultId&&!fr&&parts[1]?parts[1]:parts[0];};
  const waiting=(d:Dossier)=>d.messages.some(m=>canDecide(s,actor,m)),shown=list.filter(d=>view==='open'?!d.closedAt:view==='closed'?!!d.closedAt:d.messages.some(m=>m.decision?.status==='adopted')).sort((a,b)=>last(b).localeCompare(last(a)));
- const d=list.find(d=>d.id===selected),decides=['president','treasurer','financial_secretary','investment_director'].includes(actor.role);
+ const d=list.find(d=>d.id===selected),decides=['president','financial_secretary','investment_director'].includes(actor.role);
  async function submit(e:React.FormEvent<HTMLFormElement>,action:string,id?:string){
   e.preventDefault();if(busy)return;
   const form=e.currentTarget,f=new FormData(form),files=f.getAll('files').filter((v):v is File=>v instanceof File&&v.size>0);
@@ -27,7 +27,7 @@ export default function Dossiers({state:s,actor,lang,demo,busy,open,act,send}:Pr
   confirm:approve?m.decision?.seizure?t('J’approuve. La saisie sera exécutée immédiatement.','I approve. The seizure runs immediately.'):t('J’approuve cette décision.','I approve this decision.'):t('Je confirme le rejet.','I confirm the rejection.')});
  return <div className={'dossiers'+(d||creating?' has-open':'')}>
  <section className="panel padded dossier-list"><div className="row-actions">{([['open',t('En cours','Open')],['decisions',t('Avec décision','With a decision')],['closed',t('Classés','Closed')]] as const).map(([k,l])=><button key={k} className={'button small '+(view===k?'primary':'secondary')} aria-pressed={view===k} onClick={()=>setView(k)}>{l}</button>)}</div>
- {actor.role!=='auditor'&&<button className="button secondary full" onClick={()=>{setCreating(true);setSelected('');}}><Plus size={16}/>{t('Nouveau dossier','New file')}</button>}
+ <button className="button secondary full" onClick={()=>{setCreating(true);setSelected('');}}><Plus size={16}/>{t('Nouveau dossier','New file')}</button>
  {!shown.length&&<p className="muted">{t('Aucun dossier ici.','No files here.')}</p>}
  {shown.map(v=><button key={v.id} className="dossier-item" aria-current={v.id===selected} onClick={()=>{setSelected(v.id);setCreating(false);}}><strong>{title(v)}</strong><span>{v.memberId?name(v.memberId)+' · ':''}{when(last(v))}</span>{waiting(v)&&<span className="status gold">{t('Votre signature est attendue','Your signature is needed')}</span>}</button>)}
  </section>

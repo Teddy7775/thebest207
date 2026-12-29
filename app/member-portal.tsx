@@ -15,7 +15,7 @@ const statusLabels:Record<string,[string,string]>={submitted:['À l’étude','U
 export default function MemberPortal({state,actor,lang,demo,bureau=false,initialId,act,openProfile,go}:Props){
  const t=(f:string,e:string)=>lang==='fr'?f:e,fmt=(v:number|null|undefined)=>v==null?'—':new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(v/100);
  const [selected,setSelected]=useState(initialId||actor?.id||''),[search,setSearch]=useState(''),[d,setD]=useState<any>(null),[error,setError]=useState(''),[amount,setAmount]=useState('1000'),[mode,setMode]=useState<InterestMode>('withheld'),[busy,setBusy]=useState(false);
- const office=['president','treasurer','financial_secretary','investment_director'].includes(actor?.role),m=state.members.find(m=>m.id===(bureau?selected:actor?.id)||m.memberCode===(bureau?selected:actor?.id));
+ const office=['president','financial_secretary','investment_director'].includes(actor?.role),m=state.members.find(m=>m.id===(bureau?selected:actor?.id)||m.memberCode===(bureau?selected:actor?.id));
  const own=m?.id===actor?.id,scope=creditScope(state),policy=state.creditPolicy||proposedCreditPolicy;
  useEffect(()=>{if(initialId&&bureau)setSelected(initialId);},[initialId,bureau]);
  useEffect(()=>{let cancel=false;setD(null);setError('');if(!m)return;if(demo){setD({member:m,market:marketStatement(state,m.id),assessment:creditAssessment(state,m.id),policy,verification:state.creditVerifications?.find(v=>v.memberId===m.id&&v.cycleId===scope),intentions:(state.loanIntentions||[]).filter(i=>i.memberId===m.id)});return;}

@@ -1,3 +1,4 @@
+import {inBureau} from './bureau.ts';
 import {ordinary,turns} from './beneficiary-order.ts';
 import {categoryLabel} from './enrollment.ts';
 import {cycleParticipants,payoutAmount,type Cycle,type State} from './domain.ts';
@@ -39,7 +40,7 @@ export function drawReport(s:State,c:Cycle):DrawReport{
   categories:groups.map(group=>({group,fr:group?categoryLabel(c.categories,group,'fr'):'Catégories non enregistrées',en:group?categoryLabel(c.categories,group,'en'):'Categories not recorded',rule:c.categories?.[group-1]?.rule||'',
    names:result.filter(v=>v.group===group).map(v=>({rank:v.rank,name:name(v.memberId),weight:v.weight,date:v.date,amount:payoutAmount(c.amount,v.weight)}))})),
   calendar,changed:!!c.drawResult&&JSON.stringify(c.drawResult.map(key).sort())!==JSON.stringify(current.map(key).sort()),
-  officers:s.members.filter(m=>m.active&&['president','secretary','treasurer','censor'].includes(m.role)).map(m=>({role:m.role,name:m.name})),
+  officers:s.members.filter(m=>m.active&&inBureau(m)).map(m=>({role:m.role,name:m.name})),
   live:proof&&{id:proof.id,commitment:proof.commitment,listHash:proof.listHash,contributions:proof.contributions.length,expected:Object.keys(proof.names).length,byCommittee:proof.contributions.filter(v=>v.by!==v.memberId).length,cancelled:proof.cancelled}};
 }
 const money=(cents:number)=>cents/100;

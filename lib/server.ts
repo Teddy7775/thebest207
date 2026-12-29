@@ -11,11 +11,12 @@ import { encodeState, decodeState } from './codec';
 import {emailLogin,sessionUser} from './session';
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { State, Member, RuleError, check, businessDay } from './domain';
+import {retireOffices} from './bureau';
 import {accrueLateInterest} from './late-interest';
 export function db(){if(!env.DB)throw new RuleError('Service de données indisponible. Réessayez. | Data service unavailable. Please retry.',503);return env.DB;}
 export function runtime(){return env as unknown as Record<string,string>;}
 export async function readState(){const row=await db().prepare('SELECT state,version,owner FROM communities WHERE id = ?').bind('thebest237').first<{state:string;version:number;owner:string}>();if(!row)return null;
- const state=await decodeState(row.state) as State;
+ const state=retireOffices(await decodeState(row.state) as State);
  for(const c of state.cycles)if(c.takeover){if(!c.callOrder)restoreCallOrder(state,c,await sourceArchive());alignImportedTurns(c);}
  const current=state.cycles.find(c=>c.status!=='closed');
  const view=current?.takeover?reconcileTontine(state,await sourceArchive()):state;

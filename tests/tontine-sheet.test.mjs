@@ -6,7 +6,7 @@ const now='2026-07-20T15:00:00Z';
 const act=(s,a,p,who='p')=>applyAction(s,who,a,p,now);
 function sample(){
  const s=emptyState();
- s.members=[['p','president',9],['t','treasurer',7.5],['m','member',1.5]].map(([id,role,shares])=>({id,name:id,role,active:true,docs:true,shares,groups:[]}));
+ s.members=[['p','president',9],['t','financial_secretary',7.5],['m','member',1.5]].map(([id,role,shares])=>({id,name:id,role,active:true,docs:true,shares,groups:[]}));
  const dates=['2026-07-04','2026-07-18','2026-08-01'];
  s.cycles=[{id:'c',name:'Test',start:'2026-07-04',end:'2027-05-01',status:'active',drawn:true,rulesAccepted:true,amount:100000,
   participants:s.members.map(m=>({memberId:m.id,shares:m.shares,groups:[]})),

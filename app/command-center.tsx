@@ -14,7 +14,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  const t=(f:string,e:string)=>lang==='fr'?f:e;
  const date=(d:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
  const c=activeCycle(s),roster=c?cycleParticipants(s,c):[],total=roster.reduce((n,m)=>n+m.shares,0),role=actor.role;
- const president=role==='president',manage=['president','secretary','treasurer','financial_secretary'].includes(role),finance=['president','treasurer','financial_secretary'].includes(role),read=finance||['auditor','investment_director'].includes(role),secretary=role==='secretary';
+ const president=role==='president',manage=['president','financial_secretary'].includes(role),finance=['president','financial_secretary'].includes(role),read=finance||['investment_director'].includes(role);
  const planData=manage?s.cyclePlan:undefined;
  const sessions=[...(c?.sessions||[])].sort((a,b)=>a.date.localeCompare(b.date)),rounds=sessions.filter(x=>x.type==='ordinary'),ages=sessions.filter(x=>x.type==='age');
  const open=sessions.filter(x=>x.status==='planned'&&(!c?.sheetReference||x.type!=='ordinary'||x.date>c.sheetReference.through)),past=open.filter(x=>x.date<day),next=open.find(x=>x.date>=day),focus=open.find(x=>x.date===day)||past[0]||next,nextAge=ages.find(x=>x.date>=day&&x.status==='planned');
@@ -28,9 +28,9 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  },[s,actor.id,read,day]);
  const [filter,setFilter]=useState(''),[query,setQuery]=useState('');
  const modules=[
-  ['dashboard',LayoutDashboard,true],['members',Users,manage||read],['admissions',UserPlus,president||secretary],
+  ['dashboard',LayoutDashboard,true],['members',Users,manage||read],['admissions',UserPlus,manage],
   ['calendar',CalendarDays,true],['sessions',ClipboardCheck,true],['followup',Clock,read],['payments',ReceiptText,read],
-  ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['journal',FileText,read],['dossiers',MessagesSquare,(read||secretary)],['social',HeartHandshake,read],
+  ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['journal',FileText,read],['dossiers',MessagesSquare,read],['social',HeartHandshake,read],
   ['messages',MessagesSquare,true],['archives',FolderArchive,read],['sources',BookOpen,read&&!!s.sourceVersion],
   ['admin',ShieldCheck,true],['settings',Settings,manage||read],['portal',LockKeyhole,true],['profile',FileText,true]
  ] as const;
@@ -49,8 +49,8 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
   add(t('Soldes importés à vérifier','Imported balances to verify'),counts.unknown.length,()=>go('followup'));
  }
  add(t('Décisions à signer','Decisions to sign'),(s.dossiers||[]).filter(d=>d.messages.some(m=>canDecide(s,actor,m))).length,()=>go('dossiers'),true);
- if(president||secretary)add(t('Inscriptions en attente','Registration requests'),(s.admissions||[]).filter(r=>r.status==='pending').length,()=>go('admissions'));
- if(president)add(t('Demandes d’accès au bureau','Officer access requests'),(s.adminAccessRequests||[]).filter(r=>r.status==='pending').length,()=>go('admin'));
+ if(manage)add(t('Inscriptions en attente','Registration requests'),(s.admissions||[]).filter(r=>r.status==='pending').length,()=>go('admissions'));
+ if(s.renewal&&s.renewal.by!==actor.id)add(t('Renouvellement du bureau à confirmer','Committee renewal to confirm'),1,()=>go('admin'),true);
  const status=!c?t('À ouvrir','Not opened'):c.status==='active'?t('En cours','Active'):c.takeover?t('Reprise à valider','Import pending'):c.rulesAccepted?t('Prêt pour le tirage','Ready for draw'):t('En préparation','Draft');
  const sign=()=>confirm(t('Approuver les règles','Approve rules'),'acceptRules',{confirm:true},t('Confirmez les engagements, le calendrier, les 3 AGE et la répartition des intérêts après décision de l’assemblée.','Confirm commitments, calendar, 3 assemblies and interest split following assembly approval.'));
  const draw=()=>confirm(t('Tirage de l’AGE d’ouverture','Opening assembly draw'),'draw',{},t('Le tirage est unique. Vérifiez les noms et les catégories. Les permutations seront bloquées après la 3e tontine (article 29).','One draw only. Check names and categories. Swaps lock after the third tontine (article 29).'));
@@ -97,7 +97,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  <div className="cc-stage"><ShieldCheck/><div><b>{t('Validation des règles','Rule approval')}</b><small>{c.rulesAccepted?t('Validées','Approved'):c.takeover?t('Vérifier la reprise du classeur','Verify workbook import'):t('Décision de la présidence requise','President’s approval required')}</small></div>
  {c.rulesAccepted?<CheckCircle2/>:president&&!c.takeover?<button className="button secondary small" onClick={sign}>{t('Valider','Approve')}</button>:<Clock/>}</div>
  <div className="cc-stage"><ListOrdered/><div><b>{t('Ordre des bénéficiaires','Beneficiary order')}</b><small>{c.drawn?(locked?t('Ordre verrouillé','Order locked'):t('Permutations encore possibles','Swaps still possible')):t('Tirage unique à partir du ','One draw from ')+date(c.start)}</small></div>
- {!c.drawn&&(president||secretary)?<button className="button primary small" disabled={!c.rulesAccepted||day<c.start||busy} onClick={draw}>{t('Tirage','Draw')}</button>:<span className="cc-actions">{c.drawn&&!demo&&<a className="text-button" href={'/tirage/rapport?cycle='+encodeURIComponent(c.id)}>{t('Rapport','Report')}</a>}<button className="text-button" onClick={()=>go('calendar')}>{t('Rangs','Ranks')}<ChevronRight size={14}/></button></span>}</div>
+ {!c.drawn&&manage?<button className="button primary small" disabled={!c.rulesAccepted||day<c.start||busy} onClick={draw}>{t('Tirage','Draw')}</button>:<span className="cc-actions">{c.drawn&&!demo&&<a className="text-button" href={'/tirage/rapport?cycle='+encodeURIComponent(c.id)}>{t('Rapport','Report')}</a>}<button className="text-button" onClick={()=>go('calendar')}>{t('Rangs','Ranks')}<ChevronRight size={14}/></button></span>}</div>
  <div className="cc-stage"><CalendarDays/><div><b>{t('Assemblées et remboursements','Assemblies and repayments')}</b><div className="cc-chips">{ages.map((x,i)=><button key={x.id} onClick={()=>meet(x.id)}>{x.status==='closed'&&<Check size={12}/>}AGE {i+1} · {date(x.date)}</button>)}</div></div></div>
  </>}
  {manage&&<div className="cc-next">
