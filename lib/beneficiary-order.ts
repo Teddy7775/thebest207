@@ -9,6 +9,9 @@ export function orderLocked(c:Cycle){
  const rounds=ordinary(c);
  return c.status==='closed'||rounds[2]?.status==='closed'||rounds.filter(x=>x.status==='closed').length>=3;
 }
+// Article 29: no swap after three rounds. The third round counts once it is
+// closed, or once its day is over even if the committee has not closed it yet.
+export const swapsClosed=(c:Cycle,day:string)=>orderLocked(c)||(ordinary(c)[2]?.date??'9999')<day;
 // Keep the original ordinal even when the member can only see their own turns.
 export function turns(c:Cycle):Turn[]{
  if(c.callOrder)return c.callOrder;

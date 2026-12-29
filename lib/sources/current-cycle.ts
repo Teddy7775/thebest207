@@ -19,7 +19,7 @@ export function incorporateCurrentCycle(original:State,a:SourceArchive,actorId:s
  s.audit.push({id:uid(),at:now,actor:actorId,action:'incorporateCurrentCycle',detail:JSON.stringify({source:src.id,asOf:cutoff,participants:roster.length,sessions:c.sessions.length})});return s;
 }
 export function sourceTrial(original:State,a:SourceArchive,actorId:string,now=new Date().toISOString()){
- const base=structuredClone(original);base.goldBases=[];base.goldSettlements=[];base.cycles=[];base.entries=[];base.payments=[];base.loans=[];base.proposals=[];base.notices=[];base.fines=[];base.audit=[];base.processed=[];base.creditVerifications=[];base.loanIntentions=[];base.adminAccessRequests=[];
+ const base=structuredClone(original);base.goldBases=[];base.goldSettlements=[];base.cycles=[];base.entries=[];base.payments=[];base.loans=[];base.proposals=[];base.notices=[];base.fines=[];base.audit=[];base.processed=[];base.creditVerifications=[];base.loanIntentions=[];
  const s=incorporateCurrentCycle(base,a,actorId,now),c=activeCycle(s)!;c.status='active';c.rulesAccepted=true;c.takeover!.validated=true;s.settings.distributionAccepted=true;
  const day=businessDay(now,s.settings.timezone),session=c.sessions.find(x=>x.status==='planned'&&x.type==='ordinary')||c.sessions.at(-1)!;const testDay=session.date>day?session.date:day;
  return {state:s,testDay,sessionId:session.id};

@@ -1,9 +1,11 @@
 'use client';
+import {recorders} from '@/lib/roles';
 import React,{useState,useEffect} from 'react';
 import {ArrowUpRight,CalendarDays,ChartPie,Plus,Search,Wallet} from 'lucide-react';
 import {activeCycle,businessDay,outstanding,type State,type Member} from '@/lib/domain';
 import {marketHolding,marketLiquidity,type MarketStatement} from '@/lib/gold-operations';
 import {goldPool,withheldFee} from '@/lib/charter';
+import LoanTerms,{modeOptions,type InterestMode} from './loan-terms';
 import type {MarketReference} from '@/lib/market-source';
 import GoldOperations from './gold-operations';
 
@@ -23,7 +25,7 @@ function Reference({r,lang}:{r:MarketReference;lang:Lang}){
  {r.goldDate!==r.creditDate&&<p>{t('Dates à confirmer','Dates to confirm')} : {r.sheet} · {r.creditDate} / GOLD · {r.goldDate}</p>}</div>;
 }
 const movement:Record<string,[string,string]>={
- gold:['Apport GOLD','GOLD deposit'],gold_withdrawal:['Retrait GOLD','GOLD withdrawal'],dividend:['Intérêt crédité en GOLD','Interest credited to GOLD'],savings:['Versement épargne','Savings deposit'],savings_withdrawal:['Retrait épargne','Savings withdrawal'],loan_interest:['Intérêt du prêt perçu par la caisse','Loan interest collected'],loan_disbursement:['Net remis à l’emprunteur','Net paid to borrower'],loan_principal:['Principal remboursé','Principal repaid']
+ gold:['Apport GOLD','GOLD deposit'],gold_withdrawal:['Retrait GOLD','GOLD withdrawal'],dividend:['Intérêt crédité en GOLD','Interest credited to GOLD'],gold_seizure:['Saisie sur GOLD pour dette','GOLD seized for debt'],savings:['Versement épargne','Savings deposit'],savings_withdrawal:['Retrait épargne','Savings withdrawal'],loan_interest:['Intérêt du prêt perçu par la caisse','Loan interest collected'],loan_disbursement:['Net remis à l’emprunteur','Net paid to borrower'],loan_principal:['Principal remboursé','Principal repaid']
 };
 const statuses:Record<string,[string,string]>={pending:['À valider','Pending'],active:['En cours','Active'],paid:['Soldé','Paid'],renewed:['Reconduit','Renewed'],rejected:['Refusé','Declined']};
 export function PersonalMarket({data:d,reference,lang}:{data:MarketStatement;reference?:MarketReference;lang:Lang}){
@@ -35,7 +37,7 @@ export function PersonalMarket({data:d,reference,lang}:{data:MarketStatement;ref
  {reference&&<Reference r={reference} lang={lang}/>}
  {d.loans.map(l=><div className="mm-loan" key={l.id}>
  <div className="mm-row"><b>{l.renewed?t('Reconduction','Renewal'):t('Prêt','Loan')} · {fmt(l.principal)}</b><b className={l.late?'mm-late':''}>{l.late?t('En retard','Overdue'):t(...statuses[l.status])} · {l.due}</b></div>
- {!['pending','rejected'].includes(l.status)&&<p>{t('Net reçu','Net received')} {fmt(l.net)} · {t('Intérêts prélevés','Interest collected upfront')} {fmt(l.withheld)} · {t('Remboursé','Repaid')} {fmt(l.paid)} · <b>{t('Reste','Outstanding')} {fmt(l.remaining)}</b></p>}</div>)}
+ {!['pending','rejected'].includes(l.status)&&<p>{t('Net reçu','Net received')} {fmt(l.net)} · {l.added?t('Intérêts ajoutés','Interest added'):t('Intérêts retenus au départ','Interest withheld upfront')} {fmt(l.added?l.interest:l.withheld)} · {t('Total à rembourser','Total to repay')} {fmt(l.total)} · {t('Remboursé','Repaid')} {fmt(l.paid)} · <b>{t('Reste','Outstanding')} {fmt(l.remaining)}</b></p>}</div>)}
  <details><summary>{t('Historique des mouvements','Transaction history')} ({d.transactions.length})</summary>
  <div className="mm-scroll">{d.transactions.map(e=><div className="mm-line" key={e.id}><time>{e.date}</time><span>{t(...movement[e.kind])}</span><b>{fmt(e.kind==='loan_disbursement'?-e.amount:e.amount)}</b></div>)}</div></details>
  </section>;
@@ -44,8 +46,8 @@ type Props={state:State;actor:Member;lang:Lang;demo:boolean;day?:string;act:(act
 
 export default function MarketCenter({state:s,actor,lang,demo,day,act,go,profile,deposit,withdraw}:Props){
  const {t,fmt}=locale(lang),cycle=activeCycle(s),date=day||businessDay(undefined,s.settings.timezone);
- const [q,setQ]=useState(''),[amount,setAmount]=useState('1000'),[references,setReferences]=useState<MarketReference[]>([]),[failed,setFailed]=useState(false);
- const writer=['president','treasurer','financial_secretary'].includes(actor.role);
+ const [q,setQ]=useState(''),[amount,setAmount]=useState('1000'),[references,setReferences]=useState<MarketReference[]>([]),[failed,setFailed]=useState(false),[mode,setMode]=useState<InterestMode>('withheld'),[reason,setReason]=useState('');
+ const writer=recorders.includes(actor.role);
  useEffect(()=>{
   let active=true;setReferences([]);setFailed(false);
   if(s.cycles.some(c=>c.takeover))fetch(demo?'/api/gold?mode=trial':'/api/gold',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json() as {references:MarketReference[]};if(active)setReferences(data.references);}).catch(()=>{if(active)setFailed(true);});
@@ -90,9 +92,14 @@ export default function MarketCenter({state:s,actor,lang,demo,day,act,go,profile
  <div className="mm-row"><h2><ChartPie size={21}/>{t('Trésorerie du marché','Market liquidity')}</h2><button onClick={()=>go('credit')}>{t('Capacité et demandes','Capacity and requests')} ↗</button></div>
  <Metrics items={[[t('Caisse GOLD','GOLD cash'),fmt(cash.gold)],[t('Caisse épargne','Savings cash'),fmt(cash.savings)],[t('Réserve','Reserve'),fmt(cash.reserve)],[t('Retraits en attente','Pending withdrawals'),fmt(cash.reserved)]]}/>
  <p className="mm-tip">{t('Retraits le jour du grand remboursement, après deux cycles et un préavis de 14 jours. Les prêts mobilisent la trésorerie sans diminuer les avoirs individuels.','Withdrawals on grand repayment day after two cycles and 14 days’ notice. Loans use cash without reducing individual holdings.')}</p>
+ <p className="mm-note">{cash.savingsOnly?t('Les prêts sont financés par l’épargne des membres. Les 4 % s’ajoutent au GOLD, selon les avoirs GOLD de chacun.','Loans are funded by member savings. The 4% is added to GOLD, by individual GOLD holding.'):t('Les prêts sont financés par le GOLD, puis par l’épargne s’il est épuisé. Les 4 % s’ajoutent au GOLD, selon les avoirs GOLD de chacun.','Loans are funded by GOLD, then by savings once it runs out. The 4% is added to GOLD, by individual GOLD holding.')}</p>
+ {['president','investment_director'].includes(actor.role)&&<details><summary>{cash.savingsOnly?t('Utiliser de nouveau le GOLD pour les prêts','Use GOLD for loans again'):t('Réserver le GOLD à un projet d’investissement','Reserve GOLD for an investment project')}</summary>
+ <form className="compact-form" onSubmit={async e=>{e.preventDefault();if(await act('setLoanFunding',{source:cash.savingsOnly?'gold':'savings',reference:reason}))setReason('');}}><label className="form-field"><span>{t('Référence de la décision','Decision reference')}</span><input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button className="button secondary">{cash.savingsOnly?t('Financer les prêts par le GOLD','Fund loans from GOLD'):t('Financer les prêts par l’épargne','Fund loans from savings')}</button></form></details>}
  <details><summary>{t('Simuler un prêt à 5 %','Simulate a 5% loan')}</summary>
- <label className="form-field"><span>{t('Principal à rembourser à l’AGE ($)','Principal due at AGE ($)')}</span><input type="number" min="0.01" max="1000000" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
- {valid&&<Metrics items={[[t('Net remis','Net disbursed'),fmt(principal-fees)],[t('Retenue de 5 %','5% withheld'),fmt(fees)],[t('Aux membres','To members'),fmt(pool)],[t('Fonctionnement','Operations'),fmt(fees-pool)]]}/>}</details></section>
+ <label className="form-field"><span>{t('Montant du prêt ($)','Loan amount ($)')}</span><input type="number" min="0.01" max="1000000" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+ <label className="form-field"><span>{t('Intérêts de 5 %','5% interest')}</span><select value={mode} onChange={e=>setMode(e.target.value as InterestMode)}>{modeOptions(lang).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+ {valid&&<LoanTerms principal={principal} mode={mode} due={next?.date} lang={lang}/>}
+ {valid&&<Metrics items={[[t('Aux membres','To members'),fmt(pool)],[t('Fonctionnement','Operations'),fmt(fees-pool)]]}/>}</details></section>
  <GoldOperations state={s} actor={actor} lang={lang} act={act} day={date}/>
  </div>;
 }

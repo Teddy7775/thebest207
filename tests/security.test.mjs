@@ -2,39 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,applyAction,visibleState} from '../lib/domain.ts';
 import {signedMember,submitAdmission,decideAdmission} from '../lib/admissions.ts';
+import {MAIN} from '../lib/roles.ts';
 import {canExport,paymentView} from '../lib/access-control.ts';
 
 const base=()=>{
  const s=emptyState();
  s.members=['president','secretary','member','treasurer','auditor','investment_director','financial_secretary','censor'].map((role,i)=>({
-  role,id:role,active:true,name:role,email:role+'@example.test',memberCode:'TB237-0000'+(i+1),
+  role:MAIN.includes(role)?role:'member',id:role,active:true,name:role,email:role+'@example.test',memberCode:'TB237-0000'+(i+1),
   userId:'login-'+role,sourceEmail:'source@example.test',shares:1,groups:[1],accessVerified:true
  }));
  return s;
 };
 const change={id:'member',operation:'suspend',reason:'Request verified in person',confirm:true};
-test('Suspension stops online access, preserves financial membership and cancels outstanding grants',()=>{
- const s=base();s.entries=[{memberId:'member',amount:12345}];s.adminAccessRequests=[{id:'r',memberId:'member',role:'treasurer',status:'pending'}];
+test('Suspension stops online access, and preserves financial membership',()=>{
+ const s=base();s.entries=[{memberId:'member',amount:12345}];
  const u={userId:'login-member',email:'member@example.test'};
  const blocked=applyAction(s,'president','secureAccount',change);
  assert.equal(signedMember(blocked,u),undefined);
  assert.equal(blocked.members[2].active,true);
  assert.deepEqual(s.entries,blocked.entries);
- assert.equal(blocked.adminAccessRequests[0].status,'rejected');
- assert.throws(()=>applyAction(blocked,'president','decideAdminAccess',{id:'r',approve:true}));
  assert.throws(()=>submitAdmission(blocked,u,{}));
  const restored=applyAction(blocked,'president','secureAccount',{...change,operation:'restore'});
  assert.equal(signedMember(restored,u).memberCode,'TB237-00003');
  assert.equal(restored.audit.filter(a=>a.action==='secureAccount').length,2);
 });
-test('Secretariat cannot suspend or certify officers, and a role edit cannot transfer the presidency',()=>{
+test('Only the president suspends, nobody else certifies officers, and a role edit cannot transfer the presidency',()=>{
  const s=base();
- for(const actor of ['secretary','treasurer','member','auditor'])assert.throws(()=>applyAction(s,actor,'secureAccount',change));
+ for(const actor of ['financial_secretary','investment_director','secretary','treasurer','member'])assert.throws(()=>applyAction(s,actor,'secureAccount',change));
  for(const p of [{id:'president'},{confirm:false},{reason:''},{operation:'remove'}])
   assert.throws(()=>applyAction(s,'president','secureAccount',{...change,...p}));
  assert.throws(()=>applyAction(s,'president','updateMember',{...change,role:'president'}));
  delete s.members[3].userId;
- assert.throws(()=>applyAction(s,'secretary','secureAccount',{...change,id:'treasurer',operation:'verify',email:'test@example.test'}));
+ assert.throws(()=>applyAction(s,'financial_secretary','secureAccount',{...change,id:'investment_director',operation:'verify',email:'test@example.test'}));
 });
 test('Duplicate account links fail closed and unverified or suspended profiles cannot be claimed',()=>{
  const s=base();s.members[2].userId=s.members[1].userId;
@@ -53,15 +52,17 @@ test('Account identifiers, payment links, admission contacts and private notes a
  s.notices=[{to:['member'],readBy:[],status:'published',body:'member-only',scheduledFor:'2020-01-01'}];
  const pay={id:'p',memberId:'member',createdBy:'member',checkoutUrl:'private-link',receipt:{text:'paid',to:'secret@example.test'}};
  s.payments=[pay];
- for(const m of s.members.slice(3)){
+ for(const m of s.members.filter(m=>['financial_secretary','investment_director'].includes(m.role))){
   const v=visibleState(s,m);
-  for(const value of ['private-link','login-','member-only','request-key','applicant','private-address','source@example.test','member@example.test','secret@example.test','request@example.test'])
+  // The financial secretary registers members, so contact details stay visible to that office.
+  const contacts=m.role==='financial_secretary'?[]:['member-only','member@example.test'];
+  for(const value of [...contacts,'private-link','login-','request-key','applicant','private-address','source@example.test','secret@example.test','request@example.test'])
    assert.equal(JSON.stringify(v).includes(value),false,value);
   assert.equal(canExport(m.role,false),false);
  }
  assert.equal(paymentView(pay,s.members[2]).checkoutUrl,'private-link');
  assert.equal(canExport('president',false),true);
- assert.equal(canExport('treasurer',true),true);
+ assert.equal(canExport('financial_secretary',true),true);
  assert.equal(canExport('member',true),false);
  assert.equal(s.members[2].userId,'login-member');
 });

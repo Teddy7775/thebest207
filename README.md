@@ -15,7 +15,7 @@ La feuille distingue séance active et simulation, avec saisie des cotisations e
 
 ## Version 20 · Journal des opérations et clôture
 
-Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer le schéma SQL 0001 après le schéma initial avant utilisation.
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer les schémas SQL 0001, 0002 puis 0003 après le schéma initial avant utilisation.
 
 ## Version 19 · Report de séance
 
@@ -38,14 +38,14 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 - Les prêts mobilisent la trésorerie GOLD puis l’épargne disponible, en respectant la réserve et les retraits en attente. L’épargne volontaire ne constitue pas une garantie personnelle.
 - Un principal de 1 000 $ donne 950 $ nets et 1 000 $ à rembourser à la prochaine AGE. Une reconduction exige un nouveau paiement vérifié pour la période suivante.
-- La clôture répartit les intérêts effectivement perçus : 4/5 crédités en GOLD au prorata du GOLD et de l’épargne de la veille, 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
+- La clôture répartit les intérêts effectivement perçus : 4/5 ajoutés au GOLD des membres au prorata de leur GOLD de la veille, 1/5 au fonctionnement. Les arrondis sont répartis au centime. Les dépôts du jour entrent dans la période suivante.
 - Les nouveaux prêts exigent une prochaine AGE programmée. Les retraits d’épargne exigent deux cycles, un préavis de 14 jours et une double validation le jour du grand remboursement.
 
 ## Version 15 · Accès et confidentialité
 
 **Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
 
-1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
+1. **Dossier existant** : dans Centre de commande → Décisions de gestion → Sécurité des membres, la présidence ou le secrétaire financier choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
 2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
@@ -54,7 +54,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 14
 
-Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, les habilitations et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
+Le bloc **Décisions de gestion** centralise les changements de durée, les permutations de séances, les gestionnaires de l’application et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
 
 - Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
 - Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
@@ -64,16 +64,16 @@ Le bloc **Décisions du bureau** centralise les changements de durée, les permu
 
 Le centre de commande est la page d’accueil du bureau. Il regroupe le calendrier, les tâches, le suivi des engagements et les contrôles de clôture. Les membres conservent leur portail individuel.
 
-1. Préparer le cycle suivant, vérifier les participants, les parts et les groupes. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
+1. Préparer le cycle suivant, vérifier les catégories, les participants et leur nombre de noms. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
 2. Clôturer les séances et rapprocher les opérations du cycle précédent. La présidence peut alors archiver ce cycle.
 3. La présidence ouvre la dernière préparation enregistrée et approuve les règles. Toute correction du cycle provisoire impose une nouvelle validation.
 4. Effectuer le tirage à partir de l’AGE d’ouverture. Les pages lisent le même registre et la même grille de montants. Les simulations et les prévisions ne créent pas de recettes.
 
 ## Version 12
 
-- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
+- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétaire financier vérifie et valide la demande. Le code membre seul ne donne aucun accès.
 - L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
-- La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la clôture de la troisième tontine ordinaire, au plus tard à la limite des deux premiers mois. Les AGE ne comptent pas.
+- La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la troisième tontine ordinaire : dès sa clôture, ou le lendemain de sa date si elle n’est pas encore clôturée (article 29). Les AGE ne comptent pas.
 - Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
 
 ## Démarrage local
@@ -87,7 +87,7 @@ pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique les migrations 0000 et 0001 à une base D1 locale vierge ;
+La commande **db:local** applique les migrations 0000 à 0003 à une base D1 locale vierge ;
 ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
 http://localhost:5173. Choisir la démonstration ou se connecter localement avec
 l’identité de développement simulée. La première initialisation crée la présidence.
@@ -117,11 +117,143 @@ y compris des anomalies volontaires, indépendamment des données privées.
 | tests/ | Tests automatisés et exemples synthétiques |
 
 Une part par défaut représente 1 000 USD à chacune des 20 séances ordinaires.
-Le cycle comporte trois AGE. Lors d’un nouveau prêt de 1 000 USD, les intérêts
-de 50 USD sont retenus à la source, 950 USD sont décaissés et le principal de
-1 000 USD reste à rembourser. Les intérêts perçus sont répartis à l’AGE :
-80 % pour les avoirs GOLD vérifiés et 20 % pour la gestion. Le code conserve
-le traitement distinct des anciens prêts.
+Le cycle comporte trois AGE. Un prêt porte 5 % d’intérêt fixe jusqu’à l’AGE suivante,
+selon l’un des deux modes choisis à la demande. Pour 1 000 USD :
+
+| Mode | Remis au membre | À rembourser |
+| --- | --- | --- |
+| Intérêts retenus au départ | 950 USD | 1 000 USD |
+| Intérêts ajoutés à la fin | 1 000 USD | 1 050 USD |
+
+Les intérêts perçus sont répartis à l’AGE : 80 % s’ajoutent au GOLD des membres, au
+prorata de leurs avoirs GOLD de la veille, et 20 % vont à la gestion. L’intérêt ajouté
+compte dans les avoirs de la période suivante. Les prêts utilisent le GOLD, puis
+l’épargne des membres quand il est épuisé ou réservé à un projet. La règle de
+répartition est la même dans les deux cas : l’épargne seule ne rapporte pas d’intérêt.
+
+### Impayés et défauts (lib/defaults.ts)
+
+- Un arriéré se règle après la clôture : il est crédité à la séance d’origine, la plus
+  ancienne d’abord. Le rapport clôturé ne change pas.
+- Un défaut exige deux personnes : le directeur des projets (gestionnaire des fonds)
+  et un responsable financier du bureau.
+- Pour un déficit de tontine, la caisse du bureau avance ce que son solde permet.
+  Elle est remboursée en premier par tout paiement tardif ou toute saisie.
+- Une saisie se fait sur le GOLD du membre, tout de suite, ou sur son prochain
+  bénéfice de tontine. Dans ce cas, la cotisation du jour encore due est aussi retenue
+  et l’application indique le montant net à remettre.
+- Une saisie est proposée par une personne et s’exécute à la signature de l’autre
+  (gestionnaire des fonds et responsable financier).
+- Intérêts de retard (lib/late-interest.ts) : 5 % du principal restant par trimestre
+  entamé après l’échéance, sur un prêt en défaut constaté. Un trimestre va d’une AGE à
+  la suivante. La présidence active la règle avec la référence du vote en AGE ; les
+  trimestres commencés avant l’activation ne sont pas comptés. Un paiement règle
+  d’abord la dette d’origine, puis les intérêts de retard.
+
+### Connexion par code e-mail (lib/login.ts, lib/session.ts, app/api/login)
+
+- Dès que RESEND_API_KEY et EMAIL_FROM sont renseignés, la connexion se fait par un code
+  à six chiffres envoyé par e-mail. Les en-têtes d’identité de l’hébergeur ne sont alors
+  plus lus. Sans ces deux valeurs, la connexion ChatGPT d’origine reste active.
+- L’adresse vérifiée par le bureau dans Sécurité des membres ouvre le dossier. Une
+  adresse inconnue mène au formulaire d’inscription, soumis au bureau. Deux dossiers
+  avec la même adresse n’ouvrent rien.
+- Un code vaut 10 minutes, une seule fois, avec 5 essais. Une adresse reçoit au plus 5
+  codes par heure et 15 par jour ; les adresses inconnues, 60 par jour au total. Codes et sessions sont stockés sous forme d’empreintes.
+- Une session dure 30 jours après la dernière utilisation, ou 12 heures sur un appareil
+  partagé. Suspendre puis rétablir un membre déconnecte tous ses appareils : c’est la
+  marche à suivre pour un téléphone perdu.
+- Seule la présidence remplace une adresse déjà vérifiée. L’ancienne adresse et les
+  autres responsables sont prévenus. Personne ne peut changer celle de la présidence
+  dans l’application.
+- Mise en service : vérifier chez Resend un domaine appartenant à l’association,
+  appliquer la migration 0003, renseigner les deux valeurs, puis ouvrir le site au
+  public chez l’hébergeur. Un site privé exigerait encore un compte ChatGPT avant
+  d’afficher la page de connexion. Les données restent protégées par la connexion.
+- Première initialisation avec les codes : THEBEST_SETUP_USER_ID vaut mail: suivi de
+  l’adresse de la présidence, en minuscules.
+- RESEND_API_URL remplace l’adresse du service d’envoi pour les essais locaux.
+
+### Gestionnaires de l’application (lib/roles.ts, lib/managers.ts)
+
+- Les gestionnaires de l’application ne sont ni le bureau exécutif ni le comité
+  directeur de l’association. Siéger dans ces instances ne donne aucun accès ici.
+- Trois gestionnaires principaux : présidence, secrétaire financier et directeur des
+  projets (fonds d’investissement). Ils décident et signent selon leur fonction.
+- Un ou deux gestionnaires supplémentaires, facultatifs : ils voient les données,
+  saisissent, corrigent et préparent les demandes. Ils n’approuvent ni sortie de fonds,
+  ni prêt, ni saisie, ne clôturent pas de séance et ne changent pas les accès.
+- Toute autre personne est un membre et ne voit que son propre dossier. Les anciennes
+  fonctions (trésorerie, secrétariat, censeur, contrôle) ne donnent plus aucun droit.
+- Un changement (remplacement, ajout ou retrait) indique la référence de la décision. Un
+  gestionnaire principal propose, un autre confirme. Chaque personne dont l’accès change
+  doit se reconnecter avec sa propre adresse.
+- La présidence nomme seule uniquement quand aucun autre gestionnaire principal ne peut
+  confirmer, par exemple la première fois. L’historique l’indique.
+- Si un défaut concerne le directeur des projets, la présidence et le secrétaire
+  financier signent ensemble.
+- Ces droits valent dans l’application. L’accès au compte d’hébergement, qui contient la
+  base, se transmet séparément.
+
+### Catégories, participants et rapport du tirage (lib/enrollment.ts, lib/draw-report.ts)
+
+- La préparation du cycle suit quatre étapes : calendrier, catégories, participants,
+  vérification. Le bureau nomme de 1 à 9 catégories, dans l’ordre du tirage, puis classe
+  chaque nom. Une personne peut avoir plusieurs noms dans des catégories différentes.
+- Les neuf catégories de l’article 28 sont proposées. Chaque nom y est classé selon
+  l’ancienneté, la présence et les échecs (deux au moins au cycle précédent). Le bureau
+  peut changer un classement ; les écarts sont listés avant l’enregistrement. Un cas que
+  l’article ne prévoit pas reste à décider. L’ancienneté des membres importés est à saisir.
+- Les noms se saisissent ou se collent depuis Excel, une personne par ligne. Un membre
+  existant est reconnu malgré la casse, les accents et l’ordre des mots. Un nouveau
+  membre entre au registre avec l’enregistrement ; son e-mail peut être ajouté plus tard.
+- Une préparation incomplète s’enregistre. Le cycle ne s’ouvre pas tant qu’un nom reste
+  sans catégorie. Les catégories du cycle précédent sont reprises.
+- Calendrier proposé : une séance tous les 14 jours, chaque AGE à la place d’une tontine
+  (grand remboursement et collecte GOLD par membre, et non par nom).
+- /tirage/rapport présente le résultat par catégorie, le calendrier des bénéficiaires, les
+  sommes prévues et les signatures. Il s’imprime, s’enregistre en PDF et s’exporte en CSV.
+  Après une permutation, le résultat du jour reste affiché et le calendrier suit l’ordre
+  actuel. Aucune coordonnée personnelle n’y figure.
+- Les membres voient ce rapport après un tirage en direct. Après un tirage en un clic, il
+  reste réservé au bureau.
+
+### Tirage en direct (/tirage, lib/live-draw.ts, app/api/draw)
+
+- Chaque membre connecté ouvre /tirage sur son téléphone, dans la salle ou à distance.
+  /tirage?ecran=1 est l’écran central : QR code, présence, puis rangs en grand.
+- À l’ouverture, le serveur fige la liste (noms, catégories, dates) et publie l’empreinte
+  SHA-256 de son secret. Chaque membre ajoute un mot ou un nombre, une seule fois.
+  L’ordre se calcule à partir de la liste, du secret et de toutes les participations.
+- L’ordre des catégories et la trésorerie par séance restent respectés. Un membre qui
+  n’a pas participé garde son rang dans le tirage. Le bureau peut saisir la
+  participation d’une personne sans téléphone ; la preuve indique qui l’a saisie.
+- Après le tirage, chaque téléphone peut refaire le calcul et télécharger la preuve. Un
+  tirage annulé reste mentionné, avec son motif, dans la preuve du suivant.
+- La répétition suit le même déroulement sans modifier le cycle.
+- Limite : une personne ayant accès à la base de données peut lire le secret avant la
+  fin. Garder cet accès hors du bureau qui conduit le tirage.
+- Le tirage en un clic du centre de commande reste disponible en secours. Il ne produit
+  pas de preuve vérifiable.
+- La migration 0002 crée les tables draws et draw_contributions.
+
+### Dossiers de gestion (lib/dossiers.ts, app/api/dossiers)
+
+- Échanges entre le directeur des projets et le bureau, avec pièces jointes (PDF, JPG,
+  PNG, DOCX, XLSX ; 3 par message, 5 Mo chacune) conservées dans R2.
+- Les messages ne se modifient pas et ne se suppriment pas. Une décision est adoptée
+  par deux personnes : le directeur des projets et un responsable financier.
+- La personne concernée ne lit pas son dossier. Le contrôle des comptes lit sans
+  écrire.
+
+### Journal et sauvegardes (lib/journal.ts, app/api/journal)
+
+- Le journal se consulte par cycle, séance, membre, nature et compte, puis s’exporte en
+  CSV. Chaque membre y voit uniquement ses écritures.
+- La page compare la table ledger_entries au registre, cycle par cycle.
+- Chaque clôture de séance dépose une copie complète dans R2 (préfixe backups/). Ces
+  copies restent chez le même hébergeur : la présidence doit en télécharger une
+  régulièrement et la garder ailleurs. Les pièces jointes n’y sont pas incluses.
 
 ## Réintégrer les sources dans un environnement privé
 
@@ -154,11 +286,11 @@ Il n’est pas requis pour exécuter l’application ni pour réutiliser l’exp
 ## Hébergement et services
 
 La cible d’origine est un Worker Vinext/React avec D1 (DB), R2 (BUCKET) et
-authentification fournie par Sites. Le manifeste .openai/hosting.json ne contient
+connexion par code e-mail (ou, à défaut, l’authentification de Sites). Le manifeste .openai/hosting.json ne contient
 aucun identifiant du site de production. Attribuer à une nouvelle instance son propre
 identifiant et ses propres ressources. GitHub Pages ne peut pas exécuter ces routes serveur.
 
-Pour un autre hébergeur, adapter app/chatgpt-auth.ts à une identité vérifiée côté serveur.
+Sur un autre hébergeur, configurer la connexion par code e-mail avant toute ouverture.
 Les en-têtes d’identité de Sites ne doivent provenir que d’une passerelle de confiance
 qui supprime les valeurs reçues du client. Réserver la première connexion à la présidence.
 Le serveur local et son authentification simulée ne doivent pas être exposés sur Internet.

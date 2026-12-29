@@ -1,10 +1,11 @@
 'use client';
 import React,{useState} from 'react';
-import {CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LockKeyhole,LogOut,FileText,RefreshCw,House,MessagesSquare} from 'lucide-react';
+import {Dices,CalendarDays,ArrowRight,ChevronRight,ShieldCheck,Wallet,Newspaper,Globe,LogOut,FileText,RefreshCw,House,Landmark,MessagesSquare} from 'lucide-react';
 import {EntrySafety} from './member-security';
+import EmailLogin,{signOut} from './email-login';
 import AdmissionPanel from './admission-panel';
 import {activeCycle,businessDay,type State} from '@/lib/domain';
-import {turns,ordinary,orderLocked} from '@/lib/beneficiary-order';
+import {turns,ordinary,swapsClosed} from '@/lib/beneficiary-order';
 type Lang='fr'|'en';
 type Common={lang:Lang;toggle:()=>void;reload:()=>void};
 type InSpace={lang:Lang;state:State;id:string;go:(p:string)=>void};
@@ -17,7 +18,7 @@ export function Join({lang,toggle,reload,signedOut,preview,error,loading,explore
  const t=words(lang);
  return <main className="join-space">
  <header>{brand}<div><button className="language" onClick={toggle}><Globe size={16}/>{lang.toUpperCase()}</button>
- {!signedOut&&!loading&&<a title={t('Déconnexion','Sign out')} href="/signout-with-chatgpt?return_to=/inscription" target="_top"><LogOut size={18}/></a>}</div></header>
+ {!signedOut&&!loading&&<button aria-label={t('Déconnexion','Sign out')} title={t('Déconnexion','Sign out')} onClick={signOut}><LogOut size={18}/></button>}</div></header>
  <div className="join-window">
  <aside>
  <div className="join-emblem"><ShieldCheck size={22}/>THEBEST237</div>
@@ -29,19 +30,19 @@ export function Join({lang,toggle,reload,signedOut,preview,error,loading,explore
  {preview&&<div className="join-preview"><b>{t('Aperçu du bureau · envoi désactivé','Committee preview · submission disabled')}</b><a href="/">{t('Retour','Back')} →</a></div>}
  {error&&<div role="alert" className="notice error">{error} <button className="text-button" onClick={reload}>{t('Réessayer','Retry')}</button></div>}
  <EntrySafety lang={lang}/>{loading?<p role="status">{t('Ouverture de votre espace…','Opening your account…')}</p>:signedOut?<section className="join-form"><h1>{t('Connexion ou inscription','Sign in or register')}</h1>
- <p>{t('Utilisez votre compte ChatGPT personnel. À votre première visite, indiquez votre identifiant THEBEST237. Le bureau vérifiera votre demande.','Use your personal ChatGPT account. On your first visit, enter your THEBEST237 ID for the committee to verify.')}</p>
- <a className="button primary" href="/signin-with-chatgpt?return_to=/inscription" target="_top"><LockKeyhole size={16}/>{t('Continuer avec ChatGPT','Continue with ChatGPT')}</a>
+ <p>{t('Si le bureau a déjà vérifié votre adresse, votre espace s’ouvre directement. Sinon, vous pourrez envoyer votre demande juste après.','If the committee has verified your address, your space opens right away. If not, you can send your request next.')}</p>
+ <EmailLogin lang={lang} returnTo="/inscription" onDone={reload}/>
  <button className="text-button" onClick={explore}>{t('Explorer la démonstration','Explore the demo')}<ArrowRight size={15}/></button></section>:!error&&<AdmissionPanel lang={lang} demo={false} preview={preview} onUpdated={reload}/>}
  </div></div>{footer}</main>;
 }
 
 export function MemberShell({privacy,lang,toggle,reload,state,id,go,page,children}:Common&InSpace&{privacy:React.ReactNode;page:string;children:React.ReactNode}){
  const t=words(lang),unread=state.notices.filter(n=>n.to.includes(id)&&!n.readBy.includes(id)).length;
- const links=[['portal',House,t('Accueil','Home')],['profile',FileText,t('Mon dossier','My profile')],['calendar',CalendarDays,t('Calendrier','Calendar')],['messages',MessagesSquare,t('Actualités','News')+(unread?' ('+unread+')':'')],['payments',Wallet,t('Paiements','Payments')]] as const;
+ const links=[['portal',House,t('Accueil','Home')],['profile',FileText,t('Mon dossier','My profile')],['journal',Landmark,t('Opérations','Transactions')],['calendar',CalendarDays,t('Calendrier','Calendar')],['messages',MessagesSquare,t('Actualités','News')+(unread?' ('+unread+')':'')],['payments',Wallet,t('Paiements','Payments')]] as const;
  return <div className="member-space"><header><div>{brand}<b>THEBEST237</b></div>
  <div>{privacy}<button className="icon-button" onClick={reload} aria-label={t('Actualiser','Refresh')}><RefreshCw size={17}/></button>
  <button className="language" onClick={toggle}><Globe size={16}/>{lang.toUpperCase()}</button>
- <a href="/signout-with-chatgpt?return_to=/" target="_top" title={t('Se déconnecter','Sign out')}><LogOut size={18}/></a></div></header>
+ <button className="icon-button" onClick={signOut} aria-label={t('Se déconnecter','Sign out')} title={t('Se déconnecter','Sign out')}><LogOut size={18}/></button></div></header>
  <nav>{links.map(([key,Icon,name])=><button key={key} onClick={()=>go(key)} aria-current={page===key?'page':undefined}><Icon size={17}/>{name}</button>)}</nav>
  <main className="content">{children}</main>{footer}</div>;
 }
@@ -54,12 +55,13 @@ export function MemberAgenda({state,id,lang,go,full=false}:InSpace&{full?:boolea
  if(!full)return <section className="member-agenda panel padded">
   <div className="portal-links"><button className="button primary" onClick={()=>{const el=document.getElementById('loan-form');el?.scrollIntoView({block:'start',behavior:'smooth'});el?.querySelector('input')?.focus({preventScroll:true});}}><FileText size={17}/>{t('Demander un prêt','Request a loan')}</button>
   <button className="button secondary" onClick={()=>go('payments')}><Wallet size={17}/>{t('Payer','Pay')}</button>
+  <a className="button secondary" href="/tirage"><Dices size={17}/>{t('Tirage en direct','Live draw')}</a>
   <button className="button secondary" onClick={()=>go('messages')}><Newspaper size={17}/>{t('Actualités et annonces','News and announcements')}</button></div>
   <button className="agenda-next" onClick={()=>go('calendar')}><CalendarDays size={24}/><span>{t('Prochaine réunion','Next meeting')} · {c?.name}<strong>{next?(next.type==='age'?'AGE':'Tontine')+' · '+dateText(next.date,lang):t('Voir le calendrier','View calendar')}</strong></span><ChevronRight size={19}/></button>
   <h3>{t('Mes passages','My turns')}</h3><div className="my-ranks">{own.map(v=><span key={v.rank}>#{v.rank} · {dateText(v.date,lang)}{v.review&&<b> · {t('À confirmer','To verify')}</b>}</span>)}</div>
   {!own.length&&<p className="muted">{t('Aucun rang attribué dans le cycle en cours.','No rank assigned for this cycle.')}</p>}
  </section>;
- return <><div className="page-heading"><div><p className="eyebrow">THEBEST237 / {c?.name}</p><h1>{t('Calendrier du cycle','Cycle calendar')}</h1><p>{rounds.length} {t('tontines','ordinary meetings')} · {all.length-rounds.length} AGE {c&&orderLocked(c)&&t(' · Ordre figé après la troisième tontine',' · Order fixed after meeting three')}</p></div></div>
+ return <><div className="page-heading"><div><p className="eyebrow">THEBEST237 / {c?.name}</p><h1>{t('Calendrier du cycle','Cycle calendar')}</h1><p>{rounds.length} {t('tontines','ordinary meetings')} · {all.length-rounds.length} AGE {c&&swapsClosed(c,day)&&t(' · Ordre figé après la troisième tontine',' · Order fixed after meeting three')}</p></div></div>
  <div className="member-switch">{[['all',t('Tout','All')],['upcoming',t('À venir','Upcoming')],['mine',t('Mes passages','My turns')],['age','AGE']].map(([key,name])=><button key={key} onClick={()=>set(key)} aria-pressed={filter===key}>{name}</button>)}</div>
  <section className="panel padded">{list.map(x=><div key={x.id} className="cycle-event" data-next={x.id===next?.id}><CalendarDays size={20}/><div><strong>{dateText(x.date,lang)}</strong>
  <p>{x.type==='age'?t('AGE · GOLD et grand remboursement','AGE · GOLD and repayment'):'Tontine '+(rounds.findIndex(y=>y.id===x.id)+1)}{x.id===next?.id?t(' · Prochaine réunion',' · Next meeting'):''}</p></div>

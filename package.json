@@ -15,7 +15,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "typecheck": "node scripts/prepare-data.mjs && tsc --noEmit",
     "prepare:data": "node scripts/prepare-data.mjs",
-    "db:local": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0000_pale_terrax.sql && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0001_ledger_entries.sql"
+    "db:local": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0000_pale_terrax.sql && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0001_ledger_entries.sql && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0002_live_draw.sql && node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --config wrangler.local.json --local --persist-to .wrangler/state --file drizzle/0003_email_login.sql"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -31,6 +31,7 @@
     "lucide-react": "^1.31.0",
     "next": "16.3.4",
     "next-themes": "^0.4.6",
+    "qrcode-generator": "1.4.4",
     "radix-ui": "^1.6.7",
     "react": "19.2.6",
     "react-day-picker": "^10.0.1",

@@ -1,6 +1,7 @@
 'use client';
 import React,{useEffect,useRef,useState} from 'react';
 import {ShieldCheck,ShieldAlert,LockKeyhole,ArrowRight} from 'lucide-react';
+import {signOut} from './email-login';
 import {canManageIdentity} from '@/lib/access-control';
 import type {Member,State} from '@/lib/domain';
 
@@ -14,7 +15,7 @@ export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:Stat
  const shown=list.filter(m=>(!status||state(m)===status)&&(m.name+' '+m.memberCode).toLowerCase().includes(query.trim().toLowerCase()));
  const m=shown.find(x=>x.id===selected);
  const canEdit=m&&canManageIdentity(actor,m);
- const recent=s.audit.filter(a=>['secureAccount','admissionDecision','updateMember','decideAdminAccess','verifyIdentity'].includes(a.action)).slice(-8).reverse();
+ const recent=s.audit.filter(a=>['secureAccount','admissionDecision','updateMember','decideBureau','proposeBureau','verifyIdentity'].includes(a.action)).slice(-8).reverse();
  function decision(target:Member,operation:'verify'|'suspend'|'restore',label:string){
   return <details key={target.id+operation}><summary>{label}</summary>
    <form className="decision-form" onSubmit={async e=>{
@@ -35,13 +36,13 @@ export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:Stat
   <div className="decision-pair"><label className="form-field">{t('Nom ou identifiant','Name or ID')}<input type="search" value={query} onChange={e=>{search(e.target.value);pick('');}}/></label>
   <label className="form-field">{t('Membre','Member')} ({shown.length})<select value={m?.id||''} onChange={e=>pick(e.target.value)}><option value="">{t('Sélectionner','Select')}</option>{shown.map(x=><option key={x.id} value={x.id}>{x.name} · {x.memberCode}</option>)}</select></label></div>
   {m&&<div key={m.id} className="security-record"><b>{m.name} · {m.memberCode}</b><p>{names[state(m)]} · {m.email||t('Courriel non renseigné','No email registered')}</p>
-   {canEdit&&!m.accountLinked&&!m.accessSuspended&&decision(m,'verify',t('Vérifier le courriel','Verify email'))}
+   {canEdit&&!m.accessSuspended&&(president||state(m)==='check')&&decision(m,'verify',state(m)==='check'?t('Vérifier le courriel','Verify email'):t('Remplacer l’adresse de connexion','Replace the sign-in address'))}
    {president&&canEdit&&decision(m,m.accessSuspended?'restore':'suspend',m.accessSuspended?t('Rétablir l’accès','Restore access'):t('Suspendre l’accès','Suspend access'))}
    {!canEdit&&<p>{t('Compte protégé ou hors de votre habilitation.','Protected account or outside your permissions.')}</p>}
   </div>}
   {president&&!!recent.length&&<details><summary>{t('Derniers contrôles d’accès','Recent access checks')}</summary>{recent.map(a=>{
    let info:any={};try{info=JSON.parse(a.detail);}catch{}
-   const action=({verify:t('Courriel vérifié','Email verified'),suspend:t('Suspension','Suspension'),restore:t('Rétablissement','Access restored'),admissionDecision:t('Inscription','Registration'),verifyIdentity:t('Identité','Identity'),updateMember:t('Habilitations','Permissions'),decideAdminAccess:t('Mandat','Appointment')} as Record<string,string>)[info.operation||a.action];
+   const action=({verify:t('Courriel vérifié','Email verified'),suspend:t('Suspension','Suspension'),restore:t('Rétablissement','Access restored'),admissionDecision:t('Inscription','Registration'),verifyIdentity:t('Identité','Identity'),updateMember:t('Habilitations','Permissions'),proposeManagers:t('Changement de gestionnaires proposé','Manager change proposed'),decideManagers:t('Changement de gestionnaires','Manager change')} as Record<string,string>)[info.operation||a.action];
    return <p key={a.id}>{a.at.slice(0,10)} · {action} · {s.members.find(x=>x.id===info.id||x.id===info.memberId)?.memberCode||a.id.slice(0,8)} · {s.members.find(x=>x.id===a.actor)?.name}</p>;
   })}</details>}
  </div>;
@@ -57,7 +58,7 @@ export function BlockedAccess({lang}:Language){
  return <div className="join-form"><ShieldAlert size={32}/><h1>{t('Accès indisponible','Access unavailable')}</h1><p>{t('Contactez la présidence par votre canal habituel pour vérifier votre accès. Ne créez pas une seconde adhésion.','Contact the president through your usual channel to check access. Do not create a second membership.')}</p><a className="button secondary" href="/" target="_top">{t('Vérifier à nouveau','Check again')}</a></div>;
 }
 
-// Local privacy screen only. Authentication and sign-out belong to the host.
+// Local privacy screen only: it hides the page, it does not sign out.
 export function usePrivacyScreen(enabled:boolean,lang:string){
  const [hidden,hide]=useState(false),last=useRef(0);
  useEffect(()=>{
@@ -82,7 +83,7 @@ export function usePrivacyScreen(enabled:boolean,lang:string){
   const text=document.createElement('p');text.textContent=t('THEBEST237 · Sur un appareil partagé, déconnectez-vous avant de partir.','THEBEST237 · Sign out before leaving a shared device.');
   const resume=document.createElement('button');resume.className='button primary';resume.textContent=t('Réafficher mon espace','Show my workspace');
   resume.onclick=()=>hide(false);
-  const exit=document.createElement('a');exit.href='/signout-with-chatgpt?return_to=/';exit.target='_top';exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
+  const exit=document.createElement('button');exit.onclick=signOut;exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
   for(const el of [title,text,resume,exit])curtain.appendChild(el);document.body.appendChild(curtain);
   curtain.oncancel=e=>e.preventDefault();curtain.showModal();
   return ()=>{curtain.close();curtain.remove();};

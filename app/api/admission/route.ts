@@ -1,18 +1,19 @@
 import {signedMember,submitAdmission,decideAdmission} from '@/lib/admissions';
 import {authenticated,readState,json,fail,body,saveState} from '@/lib/server';
 import {check} from '@/lib/domain';
+import {byEmail,linkedAccount} from '@/lib/access-control';
 export const dynamic='force-dynamic';
 export async function GET(){try{
  const u=await authenticated(),data=await readState();
  check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);
- const {state,version}=data,actor=signedMember(state,u),office=!!actor&&['president','secretary'].includes(actor.role);
- if(!actor&&state.members.some(m=>m.userId===u.userId))return json({blocked:true,requests:[]});
+ const {state,version}=data,actor=signedMember(state,u),office=!!actor&&['president','financial_secretary'].includes(actor.role);
+ if(!actor&&(linkedAccount(state,u.userId)||state.members.some(m=>m.userId===u.userId)))return json({blocked:true,requests:[]});
  const requests=(state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>{
   const summary={memberCode:r.memberCode,status:r.status,existingCode:r.existingCode,at:r.at};
   if(!office)return summary;
   if(r.status!=='pending')return {...summary,id:r.id,name:r.name};
   const m=r.existingCode?state.members.find(m=>m.memberCode===r.existingCode):undefined;
-  const ready=!r.existingCode||!!m&&m.active&&!m.accessSuspended&&!m.userId&&m.accessVerified===true&&m.email.toLowerCase()===r.email&&
+  const ready=!r.existingCode||!!m&&m.active&&!m.accessSuspended&&(!m.userId||byEmail(r.userId))&&m.accessVerified===true&&m.email.toLowerCase()===r.email&&
     (m.role==='member'||actor?.role==='president'&&m.role!=='president');
   return {...summary,id:r.id,name:r.name,phone:r.phone,email:r.email,sponsorCode:r.sponsorCode,registeredName:m?.name,ready};
  });

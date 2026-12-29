@@ -1,9 +1,10 @@
 'use client';
+import {isMain} from '@/lib/roles';
 import React,{useState} from 'react';
 import {CalendarDays,ListOrdered,ShieldCheck,Landmark,SlidersHorizontal,ChevronRight} from 'lucide-react';
 import {activeCycle,monthAdd,payoutAmount,type State,type Member} from '@/lib/domain';
 import {proposedCreditPolicy} from '@/lib/credit';
-import {orderLocked,ordinary,turns} from '@/lib/beneficiary-order';
+import {orderLocked,swapsClosed,ordinary,turns} from '@/lib/beneficiary-order';
 import {swapImpact} from '@/lib/coordination';
 import {SecurityDesk} from './member-security';
 import AdminCenter from './admin-center';
@@ -19,13 +20,13 @@ function Policy({s,lang,act,busy}:Props){
 export default function CommandActions(props:Props){
  const {s,actor,lang,day,section,selectSection,go,busy,act,fmt}=props;
  const t=(f:string,e:string)=>lang==='fr'?f:e;
- const c=activeCycle(s),president=actor.role==='president',manage=president||actor.role==='secretary';
+ const c=activeCycle(s),president=actor.role==='president',manage=president||actor.role==='financial_secretary';
  const date=(iso:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso+'T12:00Z'));
  const rounds=c?ordinary(c):[],planned=rounds.filter(x=>x.status==='planned');
  const [left,A]=useState(''),[right,B]=useState(''),[end,setEnd]=useState(c?.end||'');
  const [memberId,pickMember]=useState(props.dossierId);
  const a=planned.find(x=>x.id===left),b=planned.find(x=>x.id===right);
- const expired=!!c&&day>=monthAdd(c.start,2),locked=!!c&&(expired||orderLocked(c)||!!c.callOrder||!!c.takeover);
+ const expired=!!c&&day>=monthAdd(c.start,2),locked=!!c&&(swapsClosed(c,day)||!!c.callOrder||!!c.takeover);
  const review=c?turns(c).filter(r=>r.review):[];
  const impact=c&&a&&b?swapImpact(c,a.id,b.id):null;
  const name=(id:string)=>s.members.find(m=>m.id===id)?.name||id;
@@ -35,7 +36,7 @@ export default function CommandActions(props:Props){
   ['order',ListOrdered,t('Ordre de passage','Turn order'),!!c,review.length],
   ['dates',CalendarDays,t('Durée du cycle','Cycle duration'),!!c,0],
   ['credit',Landmark,t('Politique de crédit','Credit policy'),president,0],
-  ['access',ShieldCheck,t('Habilitations','Permissions'),true,president?s.adminAccessRequests?.filter(x=>x.status==='pending').length:0]
+  ['access',ShieldCheck,t('Gestionnaires & accès','Managers & access'),true,isMain(actor)&&s.renewal&&s.renewal.by!==actor.id?1:0]
  ] as const;
  const active=tabs.find(v=>v[0]===section&&v[3]);
  const last=c?.sessions.map(x=>x.date).sort().at(-1);
@@ -54,14 +55,14 @@ export default function CommandActions(props:Props){
   </form>;
  }
  return <section className="panel cc-block decisions" id="cc-controls">
-  <div className="cc-row"><h2><SlidersHorizontal size={18}/> {t('Décisions du bureau','Committee decisions')}</h2>
+  <div className="cc-row"><h2><SlidersHorizontal size={18}/> {t('Décisions de gestion','Management decisions')}</h2>
    <button className="text-button" onClick={()=>go('command:cycle')}>{t('Ouverture et tirage','Opening and draw')}<ChevronRight size={14}/></button></div>
   <div className="decision-tabs">{tabs.map(([id,Icon,label,show,count])=>show&&<button key={id} aria-expanded={id===section} onClick={()=>selectSection(section===id?'':id)}><Icon size={17}/>{label}{!!count&&<b>{count}</b>}</button>)}</div>
   {active&&<div className="decision-body" data-protect="" key={section}>
    {section==='security'&&manage&&<SecurityDesk {...{s,actor,lang,act,busy,go}} initial={props.dossierId}/>}
-   {section==='access'&&president&&<div className="cc-row"><label className="form-field"><span>{t('Droits et garanties individuels','Individual permissions and documents')}</span>
+   {section==='access'&&president&&<div className="cc-row"><label className="form-field"><span>{t('Garanties et engagements d’un membre','A member’s documents and commitments')}</span>
     <select value={memberId} onChange={e=>pickMember(e.target.value)}><option value="">{t('Choisir un membre','Choose member')}</option>{s.members.filter(m=>m.active).map(m=><option key={m.id} value={m.id}>{m.name} · {m.memberCode||m.id}</option>)}</select></label>
-    <button className="button secondary" disabled={busy||!s.members.some(m=>m.active&&m.id===memberId)} onClick={()=>props.permissions(memberId)}>{t('Examiner les droits','Review permissions')}</button>
+    <button className="button secondary" disabled={busy||!s.members.some(m=>m.active&&m.id===memberId)} onClick={()=>props.permissions(memberId)}>{t('Ouvrir','Open')}</button>
    </div>}
    {section==='access'&&<AdminCenter state={s} {...{actor,lang,act,busy}}/>}
    {section==='credit'&&president&&<><p>{t('Impact : capacité d’emprunt, contrôle des demandes et réserve GOLD. Les prêts déjà comptabilisés sont conservés.','Affects borrowing capacity, application checks and the GOLD reserve. Booked loans are preserved.')}</p><Policy {...props}/></>}
@@ -74,7 +75,7 @@ export default function CommandActions(props:Props){
     </>}
    </>}
    {section==='order'&&c&&<>
-    <div className="cc-row"><b>{locked?t('Ordre verrouillé','Order locked'):t('Avant la clôture de la 3ᵉ tontine et avant le ','Before meeting 3 closes and before ')+date(monthAdd(c.start,2))}</b><button className="text-button" onClick={()=>go('calendar')}>{t('Voir les rangs','View ranks')} →</button></div>
+    <div className="cc-row"><b>{locked?t('Ordre verrouillé','Order locked'):t('Permutations possibles jusqu’à la 3ᵉ tontine','Swaps allowed until tontine 3')+(rounds[2]?' · '+date(rounds[2].date):'')}</b><button className="text-button" onClick={()=>go('calendar')}>{t('Voir les rangs','View ranks')} →</button></div>
     {!!review.length&&<>
      <p>{t('Écarts avec le tirage : vérifier chaque ligne sur le procès-verbal. Une confirmation retire le signalement dans les dossiers et les feuilles, sans modifier les rangs ni les écritures.','Draw discrepancies: check each line against the minutes. Confirmation removes flags in records and sheets without changing ranks or entries.')}</p>
      {review.map(r=><details key={r.rank}><summary>#{r.rank} · {name(r.memberId)} · {date(r.date)}</summary>{president&&c.takeover&&orderLocked(c)?validate('confirmRank',{rank:r.rank,date:r.date,memberId:r.memberId,cycleId:c.id}):t('Confirmation par la présidence après verrouillage.','President may confirm after lock.')}</details>)}

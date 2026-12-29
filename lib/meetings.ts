@@ -1,18 +1,19 @@
+import {recorders} from './roles.ts';
 import {meetingTontine} from './tontine.ts';
 import {byTurn,ranks} from './beneficiary-order.ts';
-import {activeCycle,applyAction,businessDay,check,cycleParticipants,outstanding,paidContribution,uid} from './domain.ts';
+import {activeCycle,applyAction,businessDay,check,cycleParticipants,outstanding,paidContribution,paidGold,uid} from './domain.ts';
 import type {State,Entry,Session,Cycle} from './domain.ts';
 export const meetingKinds=['contribution','gold','savings','repayment','fine','membership','death','operating','bureau','age_budget','replenishment','other_income'] as const;
 export type MeetingKind=typeof meetingKinds[number];
 export function parseAmount(value:string){const v=value.trim().replace(',','.');if(!v)return 0;check(/^\d+(\.\d{1,2})?$/.test(v),'Saisissez un montant positif avec deux décimales maximum.','Enter a positive amount with at most two decimals.');const [a,b='']=v.split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));check(Number.isSafeInteger(n)&&n<=100000000,'Montant trop élevé.','Amount too large.');return n;}
 const incoming=new Set(['contribution','gold','savings','fine','membership','death','operating','bureau','age_budget','replenishment','other_income','loan_principal','loan_interest']);
-const outgoing=new Set(['expense','social','payout','savings_withdrawal','loan_disbursement']);
+const outgoing=new Set(['gold_seizure','expense','social','payout','savings_withdrawal','loan_disbursement']);
 export function meetingTotals(entries:Entry[]){return {totalIn:entries.filter(e=>incoming.has(e.kind)&&!e.relatedId?.startsWith('withheld:')).reduce((a,e)=>a+e.amount,0),totalOut:entries.filter(e=>outgoing.has(e.kind)).reduce((a,e)=>a-e.amount,0)};}
-export function meetingSnapshot(s:State,c:Cycle,x:Session){const entries=s.entries.filter(e=>(e.sessionId===x.id||e.obligationSessionId===x.id)&&e.account!=='membership_paid');return {negativeBalance:x.type==='ordinary'&&meetingTontine(s,c,x).remaining<0,inTransit:-entries.filter(e=>e.kind.startsWith('processor_hold')).reduce((n,e)=>n+e.amount,0),tontine:x.type==='ordinary'?meetingTontine(s,c,x):undefined,rows:byTurn(c,cycleParticipants(s,c)).map(m=>({id:m.id,ranks:ranks(c,m.id),name:m.name,code:m.memberCode||m.id,shares:m.shares,attendance:x.attendance[m.id]?.status||'',expected:x.type==='ordinary'?c.amount*m.shares:s.settings.goldPerAge,credited:x.type==='ordinary'?paidContribution(s,x.id,m.id):s.entries.filter(e=>e.memberId===m.id&&e.kind==='gold'&&(e.sessionId===x.id||e.obligationSessionId===x.id)).reduce((a,e)=>a+e.amount,0),received:meetingTotals(entries.filter(e=>e.memberId===m.id)).totalIn})),beneficiaries:structuredClone(x.beneficiaries),...meetingTotals(entries)};}
+export function meetingSnapshot(s:State,c:Cycle,x:Session){const entries=s.entries.filter(e=>(e.sessionId===x.id||e.obligationSessionId===x.id)&&e.account!=='membership_paid');return {negativeBalance:x.type==='ordinary'&&meetingTontine(s,c,x).remaining<0,inTransit:-entries.filter(e=>e.kind.startsWith('processor_hold')).reduce((n,e)=>n+e.amount,0),tontine:x.type==='ordinary'?meetingTontine(s,c,x):undefined,rows:byTurn(c,cycleParticipants(s,c)).map(m=>({id:m.id,ranks:ranks(c,m.id),name:m.name,code:m.memberCode||m.id,shares:m.shares,attendance:x.attendance[m.id]?.status||'',expected:x.type==='ordinary'?c.amount*m.shares:s.settings.goldPerAge,credited:x.type==='ordinary'?paidContribution(s,x.id,m.id):paidGold(s,x.id,m.id),received:meetingTotals(entries.filter(e=>e.memberId===m.id)).totalIn})),beneficiaries:structuredClone(x.beneficiaries),...meetingTotals(entries)};}
 // A whole sheet save is one optimistic-concurrency transaction. Any failing cell rolls it all back.
 export function applyMeetingBatch(original:State,actorId:string,p:any,now:string):State{
  const c=activeCycle(original),x=c?.sessions.find(x=>x.id===p.sessionId),actor=original.members.find(m=>m.id===actorId&&m.active);
- check(actor&&['president','treasurer','financial_secretary','secretary','censor'].includes(actor.role),'Accès bureau requis.','Committee access required.',403);
+ check(actor&&recorders.includes(actor.role),'Accès de gestion requis.','Management access required.',403);
  check(c?.status==='active'&&x&&x.status==='planned'&&x.date<=businessDay(now,original.settings.timezone),'Sélectionnez une séance ouverte dont la date est atteinte.','Choose an open meeting whose date has been reached.');
  const hasNotes=p.notes!==undefined;
  if(hasNotes)check(typeof p.notes==='string'&&p.notes.length<=10000,'Notes invalides.','Invalid notes.');

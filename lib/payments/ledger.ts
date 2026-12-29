@@ -1,13 +1,13 @@
 import {queueReceipt} from './receipts.ts';
 import {CHARTER} from '../charter.ts';
-import { type State,type Member,check,cents,uid,activeCycle,paidContribution,balance,businessDay,cycleParticipants } from '../domain.ts';
+import { type State,type Member,check,cents,uid,activeCycle,paidContribution,paidGold,creditedTo,balance,businessDay,cycleParticipants } from '../domain.ts';
 import type { Payment } from './model';
 export const payableKinds=['contribution','gold','membership','death','operating','bureau','age_budget','replenishment','savings','fine'] as const;
 export const accountFor=(kind:string)=>kind==='contribution'?'tontine':kind==='gold'?'gold':kind==='savings'?'savings':['death','replenishment'].includes(kind)?'death':'association';
 export function newPayment(s:State,actor:Member,input:any,provider:'stripe'|'paypal',test:boolean,now=new Date().toISOString()):Payment{
  check(/^[a-zA-Z0-9_-]{16,80}$/.test(input.id),'Identifiant d’opération invalide.','Invalid operation ID.');
  const member=cycleParticipants(s).find(m=>m.id===input.memberId)||s.members.find(m=>m.id===input.memberId&&m.active);check(member,'Membre introuvable.','Member not found.');
- check(member.id===actor.id||['president','treasurer','financial_secretary'].includes(actor.role),'Paiement pour ce membre refusé.','Payment for this member denied.',403);
+ check(member.id===actor.id||['president','financial_secretary'].includes(actor.role),'Paiement pour ce membre refusé.','Payment for this member denied.',403);
  check(payableKinds.includes(input.kind),'Cette catégorie ne peut pas être payée ici.','This category cannot be paid here.');
  if(input.kind==='fine'){const f=s.fines.find(f=>f.id===input.fineId&&f.memberId===member.id&&!f.waived);check(f&&input.amount<=f.amount-f.paid,'Sanction introuvable ou montant supérieur au solde.','Penalty missing or amount exceeds balance.');}
  const amount=cents(input.amount);if(input.kind==='membership')check(amount<=CHARTER.membership-balance(s,'membership_paid',member.id),'Le droit d’adhésion restant est dépassé.','Remaining membership fee exceeded.');if(input.kind==='death')check(amount<=CHARTER.death-s.entries.filter(e=>e.memberId===member.id&&e.kind==='death').reduce((a,e)=>a+e.amount,0),'La dotation décès restante est dépassée.','Remaining death fund contribution exceeded.');check(amount<=10000000,'Maximum de 100 000 $ par opération.','Maximum $100,000 per transaction.');const cycle=activeCycle(s),session=cycle?.sessions.find(x=>x.id===input.sessionId);
@@ -16,7 +16,7 @@ export function newPayment(s:State,actor:Member,input:any,provider:'stripe'|'pay
   check(cycle?.status==='active'&&session?.type==='ordinary'&&session.status==='planned','Séance ordinaire active requise.','Active ordinary meeting required.');
   check(amount<=cycle.amount*member.shares-paidContribution(s,session.id,member.id),'Le montant dépasse le solde de la cotisation.','Amount exceeds the contribution balance.');
  }
- if(input.kind==='gold'&&input.sessionId)check(amount+s.entries.filter(e=>e.memberId===member.id&&e.kind==='gold'&&(e.sessionId===input.sessionId||e.obligationSessionId===input.sessionId)).reduce((n,e)=>n+e.amount,0)<=s.settings.goldPerAge,'Montant GOLD de séance dépassé.','AGE GOLD amount exceeded.');
+ if(input.kind==='gold'&&input.sessionId)check(amount+paidGold(s,input.sessionId,member.id)<=s.settings.goldPerAge,'Montant GOLD de séance dépassé.','AGE GOLD amount exceeded.');
  if(input.kind==='gold'&&input.sessionId)check(cycle?.status==='active'&&session?.type==='age'&&session.status==='planned','AGE non clôturée requise.','Open AGE required.');
  check(!(s.payments||[]).some(p=>p.memberId===member.id&&p.kind===input.kind&&p.sessionId===(input.sessionId||undefined)&&['creating','pending'].includes(p.status)),'Un paiement similaire attend déjà confirmation. Actualisez son statut avant de recommencer.','A similar payment is pending. Refresh its status before starting another.',409);
  return {description:String(input.description||'').slice(0,250),fineId:input.kind==='fine'?input.fineId:undefined,sessionDate:session?.date,id:input.id,provider,memberId:member.id,kind:input.kind,account:accountFor(input.kind),amount,currency:'USD',cycleId:cycle?.id||'opening',sessionId:input.sessionId||undefined,createdBy:actor.id,createdAt:now,updatedAt:now,status:'creating',refunded:0,disputed:false,test};
@@ -33,7 +33,7 @@ export function observePayment(original:State,id:string,o:Observation,now=new Da
  if((o.paid||p.unallocated!==undefined)&&!p.credited&&p.sessionId&&['contribution','gold'].includes(p.kind)){
   const c=s.cycles.find(c=>c.id===p.cycleId),m=c?.participants?.find(v=>v.memberId===p.memberId)??s.members.find(v=>v.id===p.memberId);
   const due=p.kind==='gold'?s.settings.goldPerAge:Math.round((c?.amount||0)*(m?.shares||0));
-  const posted=s.entries.filter(e=>e.memberId===p.memberId&&e.kind===p.kind&&(e.sessionId===p.sessionId||e.obligationSessionId===p.sessionId)).reduce((n,e)=>n+e.amount,0);
+  const posted=s.entries.filter(e=>e.memberId===p.memberId&&e.kind===p.kind&&creditedTo(e,p.sessionId!)).reduce((n,e)=>n+e.amount,0);
   if(p.unallocated!==undefined||posted+p.amount>due){
    const delta=p.amount-Math.max(o.refunded,p.refunded)-(p.unallocated||0);
    if(delta)add(s,p,now,delta,'unallocated','processor_review');
@@ -61,7 +61,7 @@ export function observePayment(original:State,id:string,o:Observation,now=new Da
  s.audit.push({id:uid(),at:now,actor:'payment-provider',action:'paymentReconciled',detail:JSON.stringify({id:p.id,status:p.status,captureId:p.captureId,refunded:p.refunded,test:p.test})});return s;
 }
 export function settlePayment(original:State,actor:Member,id:string,reference:string,now=new Date().toISOString()):State{
- const s=structuredClone(original),p=s.payments?.find(p=>p.id===id);check(['president','treasurer','financial_secretary'].includes(actor.role),'Accès trésorerie requis.','Treasury access required.',403);
+ const s=structuredClone(original),p=s.payments?.find(p=>p.id===id);check(['president','financial_secretary'].includes(actor.role),'Accès trésorerie requis.','Treasury access required.',403);
  check(p&&p.credited&&!p.test&&!p.settled&&!p.disputed&&!p.error,'Paiement non rapprochable.','Payment cannot be settled.');check(typeof reference==='string'&&reference.trim().length>=8&&reference.length<=250,'Référence du versement bancaire requise.','Bank settlement reference required.');
  check(p.fee!==undefined,'Les frais du prestataire doivent être confirmés.','Provider fees must be confirmed.');const released=p.amount-p.refunded;
  check(balance(s,'association')+(p.account==='association'?released:0)>=p.fee,'La caisse de gestion doit couvrir les frais du prestataire.','The management fund must cover the provider fees.');

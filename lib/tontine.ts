@@ -93,12 +93,12 @@ export function payoutIssue(s:State,c:Cycle,x:Session,id:string):[string,string]
 // Cash holds and other funds do not form part of the contribution ledger.
 export function meetingTontine(s:State,c:Cycle,x:Session){
  const dates=new Map(ordinary(c).map(v=>[v.id,v.date]));
- let opening=0,collected=0,paid=0;
+ let opening=0,collected=0,paid=0,advanced=0;
  for(const e of s.entries){
-  if(e.cycleId!==c.id||e.account!=='tontine'||!['contribution','payout'].includes(e.kind))continue;
+  if(e.cycleId!==c.id||e.account!=='tontine'||!['contribution','payout','deficit_advance'].includes(e.kind))continue;
   const date=dates.get(e.obligationSessionId||e.sessionId||'')||e.date;
   if(date<x.date)opening+=e.amount;
-  if(date===x.date){if(e.kind==='contribution')collected+=e.amount;else paid-=e.amount;}
+  if(date===x.date){if(e.kind==='contribution')collected+=e.amount;else if(e.kind==='payout')paid-=e.amount;else advanced+=e.amount;}
  }
  const payments=payoutEntries(s,c).filter(e=>e.sessionId===x.id||(!e.sessionId&&e.date===x.date));
  const roster=x.beneficiaries.map(b=>{
@@ -106,7 +106,7 @@ export function meetingTontine(s:State,c:Cycle,x:Session){
   return {id:b.memberId,rank:rank?.rank,review:!!rank?.review,weight:b.weight,amount:dueFor(c,b.weight)};
  });
  const pending=roster.reduce((n,r)=>n+Math.max(0,r.amount+payments.filter(e=>e.memberId===r.id).reduce((a,e)=>a+e.amount,0)),0);
- return {opening,collected,paid,net:collected-paid,remaining:opening+collected-paid,pending,roster,
+ return {opening,collected,paid,advanced,net:collected-paid,remaining:opening+collected+advanced-paid,pending,roster,
   payments:payments.map(e=>({memberId:e.memberId,amount:-e.amount,date:e.paidOn||e.date,method:e.payoutMethod}))};
 }
 
@@ -141,7 +141,7 @@ export function sheetLedger(s:State,c:Cycle){
  const prior:Entry[]=[],later:Entry[]=[];
  for(const e of s.entries){
   const date=dates.get(e.obligationSessionId||e.sessionId||'')||e.date;
-  if(e.cycleId===c.id&&e.account==='tontine'&&['contribution','payout'].includes(e.kind)&&date<=ref.through)prior.push(e);
+  if(e.cycleId===c.id&&e.account==='tontine'&&['contribution','payout'].includes(e.kind)&&date<=ref.through&&(e.date<=ref.through||!e.sessionId&&e.actor==='payment-provider'))prior.push(e);
   else later.push(e);
  }
  const diff=new Map<string,number>();

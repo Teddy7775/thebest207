@@ -5,7 +5,7 @@ import {syncDecision,swapImpact} from '../lib/coordination.ts';
 const now='2026-01-17T16:00:00Z';
 function initial(){
  const s=emptyState();
- s.members=['president','member','secretary'].map((role,i)=>({id:String(i),active:true,name:role,role}));
+ s.members=['president','member','financial_secretary'].map((role,i)=>({id:String(i),active:true,name:role,role}));
  const sessions=['2026-01-17','2026-01-31','2026-02-14'].map((date,i)=>({id:String(i),date,status:'planned',type:'ordinary',attendance:{},beneficiaries:[{memberId:String(i),weight:i===0?.5:1,ticket:String(i)}]}));
  s.cycles=[{id:'cycle',name:'Cycle',amount:100000,start:'2026-01-03',status:'active',drawn:true,participants:[{memberId:'0',shares:15}],sessions}];
  return s;
@@ -34,7 +34,7 @@ test('Only the chair can confirm a matching imported rank, once, without editing
  assert.throws(()=>applyAction(next,'0','confirmRank',p,now));
 });
 test('Refresh ignores stale responses, protects drafts and resets on a role or account change',()=>{
- const local={version:4,id:'a',role:'secretary',day:'2026-01-20',dirty:true,busy:false},remote={...local,version:5};
+ const local={version:4,id:'a',role:'financial_secretary',day:'2026-01-20',dirty:true,busy:false},remote={...local,version:5};
  assert.equal(syncDecision(local,remote),'hold');
  assert.equal(syncDecision({...local,dirty:false},remote),'apply');
  assert.equal(syncDecision({...local,busy:true},remote),'ignore');

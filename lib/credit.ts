@@ -1,8 +1,8 @@
-import { type State,type Member,activeCycle,nextDue,balance,businessDay,check,text,uid,applyAction } from './domain.ts';
+import { type State,type Member,activeCycle,creditedTo,nextDue,balance,businessDay,check,text,uid,outstanding,applyAction } from './domain.ts';
 
 export type CreditPolicy={id:string;goldPercent:number;tontinePercent:number;validDays:number;cashReserve:number;adoptedAt:string;adoptedBy:string;reference:string};
 export type CreditVerification={id:string;memberId:string;cycleId:string;at:string;by:string;reference:string;goldOwned:number;goldBlocked:number;externalDebt:number;legacyArrears:number;futureTontineNet:number;hasBenefited:boolean;expected:number;onTime:number;entryIds:string[]};
-export type LoanIntention={id:string;memberId:string;amount:number;purpose:string;repaymentPlan:string;at:string;status:'submitted'|'information'|'forwarded'|'declined'|'withdrawn';assessment:CreditAssessment;decision?:string;decidedAt?:string;decidedBy?:string;loanId?:string};
+export type LoanIntention={id:string;memberId:string;amount:number;interestMode?:'withheld'|'added';purpose:string;repaymentPlan:string;at:string;status:'submitted'|'information'|'forwarded'|'declined'|'withdrawn';assessment:CreditAssessment;decision?:string;decidedAt?:string;decidedBy?:string;loanId?:string};
 import {marketLiquidity} from './gold-operations.ts';
 export type CreditAssessment={at:string;cycleId:string;verifiedAt:string|null;policyAdopted:boolean;goldOwned:number|null;goldBlocked:number|null;goldAvailable:number|null;hasBenefited:boolean;tontineEligible:number|null;existingDebt:number|null;arrears:number|null;expected:number|null;onTime:number|null;fidelity:number|null;coveredAmount:number|null;collateralLimit:number|null;fundLimit:number|null;estimatedPrincipal:number|null;capacity:number;due:string|null;blockers:string[]};
 export const proposedCreditPolicy:CreditPolicy={id:'proposal',goldPercent:80,tontinePercent:50,validDays:30,cashReserve:0,adoptedAt:'',adoptedBy:'',reference:''};
@@ -34,13 +34,13 @@ export function creditAssessment(s:State,memberId:string,now=new Date().toISOStr
  const seen=new Set(v.entryIds),delta=s.entries.filter(e=>e.memberId===memberId&&!seen.has(e.id)),goldDelta=delta.filter(e=>e.account==='gold'&&!['loan_disbursement','loan_principal','interest_withholding_transfer'].includes(e.kind)).reduce((a,e)=>a+e.amount,0);
  const owned=Math.max(0,v.goldOwned+goldDelta),available=Math.max(0,owned-v.goldBlocked),tontine=hasBenefited?0:v.futureTontineNet;
  const currentLoans=s.loans.filter(l=>l.memberId===memberId&&l.id!==excludeLoanId&&['active','pending'].includes(l.status));
- const debt=v.externalDebt+currentLoans.reduce((a,l)=>a+Math.max(0,l.principal+l.interest-l.paid),0);
+ const debt=v.externalDebt+currentLoans.reduce((a,l)=>a+outstanding(l),0);
  let expected=v.expected,onTime=v.onTime,arrears=v.legacyArrears+s.fines.filter(f=>f.memberId===memberId&&!f.waived&&f.due<day).reduce((a,f)=>a+Math.max(0,f.amount-f.paid),0);
  // The signed baseline covers every obligation up to its verification day. New scheduled GOLD/tontine obligations are derived from the ledger.
  const participant=cycle?.participants?.find(p=>p.memberId===memberId);const shares=participant?.shares??m?.shares??0;
  if(cycle&&(!cycle.participants||participant))for(const meeting of cycle.sessions.filter(x=>x.date>businessDay(v.at,s.settings.timezone)&&x.date<day)){
   const kind=meeting.type==='age'?'gold':'contribution',required=meeting.type==='age'?s.settings.goldPerAge:cycle.amount*shares;
-  const receipts=s.entries.filter(e=>e.memberId===memberId&&e.kind===kind&&(e.sessionId===meeting.id||e.obligationSessionId===meeting.id));
+  const receipts=s.entries.filter(e=>e.memberId===memberId&&e.kind===kind&&creditedTo(e,meeting.id));
   const paid=Math.max(0,receipts.reduce((a,e)=>a+e.amount,0));expected+=required;onTime+=Math.max(0,Math.min(required,receipts.filter(e=>e.date<=meeting.date).reduce((a,e)=>a+e.amount,0)));arrears+=Math.max(0,required-paid);
  }
  const fidelity=expected>0?Math.min(10000,Math.floor(onTime*10000/expected)):0;
@@ -53,7 +53,7 @@ export function requireCredit(s:State,memberId:string,amount:number,now:string,e
  const a=creditAssessment(s,memberId,now,excludeLoanId);check(!a.blockers.length&&amount<=a.capacity,'Prêt hors capacité vérifiée. Consultez l’analyse de capacité et actualisez le dossier.','Loan exceeds verified capacity. Review the capacity assessment and update the profile.');return a;
 }
 export function applyCreditAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
- let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const finance=['president','treasurer','financial_secretary','investment_director'].includes(actor.role);
+ let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const finance=['president','financial_secretary','investment_director'].includes(actor.role);
  if(action==='setCreditPolicy'){
   check(actor.role==='president','Présidence requise.','President required.',403);check(p.confirm===true,'Validation explicite requise.','Explicit approval required.');
   check([p.goldPercent,p.tontinePercent].every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&Number.isInteger(p.validDays)&&p.validDays>=1&&p.validDays<=90,'Ratios (0–100 %) ou durée de vérification (1–90 jours) invalides.','Invalid ratios (0–100%) or verification period (1–90 days).');
@@ -67,14 +67,14 @@ export function applyCreditAction(original:State,actorId:string,action:string,p:
  }else if(action==='loanIntention'){
   check(!p.memberId||p.memberId===actor.id,'Vous pouvez déposer uniquement votre intention personnelle.','You may submit only your own intention.',403);check(p.accept===true,'Confirmez la demande et l’échéance de remboursement.','Confirm the request and repayment deadline.');
   check(!(s.loanIntentions||[]).some(i=>i.memberId===actor.id&&['submitted','information'].includes(i.status)),'Une intention est déjà à l’étude.','An intention is already under review.',409);
-  const amount=moneyValue(p.amount);check(amount>0,'Indiquez un montant positif.','Enter a positive amount.');
-  const i:LoanIntention={id:uid(),memberId:actor.id,amount,purpose:text(p.purpose,1000),repaymentPlan:text(p.repaymentPlan,1000),at:now,status:'submitted',assessment:creditAssessment(s,actor.id,now)};
+  const interestMode=p.interestMode??'withheld';check(['withheld','added'].includes(interestMode),'Mode d’intérêt invalide.','Invalid interest option.');const amount=moneyValue(p.amount);check(amount>0,'Indiquez un montant positif.','Enter a positive amount.');
+  const i:LoanIntention={id:uid(),memberId:actor.id,amount,interestMode,purpose:text(p.purpose,1000),repaymentPlan:text(p.repaymentPlan,1000),at:now,status:'submitted',assessment:creditAssessment(s,actor.id,now)};
   s.loanIntentions=s.loanIntentions||[];s.loanIntentions.push(i);
  }else if(action==='reviewIntention'){
   const i=s.loanIntentions?.find(i=>i.id===p.id);check(i&&['submitted','information'].includes(i.status),'Intention introuvable ou déjà traitée.','Intention missing or already processed.');
   check(p.decision==='withdrawn'?i.memberId===actor.id:finance&&i.memberId!==actor.id,'Décision indépendante du bureau requise.','An independent committee decision is required.',403);
   check(['information','declined','forwarded','withdrawn'].includes(p.decision),'Décision invalide.','Invalid decision.');const note=text(p.note,500);
-  if(p.decision==='forwarded'){s=applyAction(s,actor.id,'requestLoan',{memberId:i.memberId,amount:i.amount,security:note},now);}
+  if(p.decision==='forwarded'){s=applyAction(s,actor.id,'requestLoan',{memberId:i.memberId,amount:i.amount,interestMode:i.interestMode,security:note},now);}
   const q=s.loanIntentions!.find(x=>x.id===i.id)!;q.status=p.decision;q.decision=note;q.decidedAt=now;q.decidedBy=actor.id;if(p.decision==='forwarded')q.loanId=s.loans.at(-1)!.id;
   if(p.decision!=='withdrawn')s.notices.push({id:uid(),to:[i.memberId],subject:'Votre intention de prêt / Your loan intention',body:note,channel:'inapp',status:'published',at:now,scheduledFor:businessDay(now,s.settings.timezone),readBy:[]});
  }else check(false,'Action inconnue.','Unknown action.');

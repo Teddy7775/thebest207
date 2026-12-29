@@ -46,7 +46,7 @@ test('Multiple ranks keep synthetic workbook order, one collection per person, n
  assert.deepEqual(entries,s.entries);
 });
 test('AGE excluded; early swap moves only the specific reminder, third closure freezes remaining slots',()=>{
- const s=base(),now='2026-01-28T18:00:00Z';
+ const s=base(),now='2026-01-24T18:00:00Z';
  const sessions=['','a','b','c','a','b'].map((id,i)=>({id:String(i),attendance:{},date:'2026-0'+(i<4?'1':'2')+'-'+['03','10','17','24','07','21'][i],type:i?'ordinary':'age',status:i<3?'closed':'planned',beneficiaries:id?[{memberId:id,weight:1,ticket:'t'+i}]:[]}));
  s.cycles=[{id:'c',start:'2026-01-03',status:'active',drawn:true,sessions}];
  s.notices=[1,4].map(i=>({subject:'Your tontine turn',status:'queued',to:['a'],body:sessions[i].date}));
@@ -56,6 +56,7 @@ test('AGE excluded; early swap moves only the specific reminder, third closure f
  assert.equal(early.notices[0].body,sessions[1].date);
  assert.ok(early.notices[1].body.includes(sessions[5].date));
  assert.deepEqual(turns(visibleState(early,s.members[1]).cycles[0]).map(v=>v.rank),[1,5]);
+ assert.throws(()=>applyAction(early,'chair','swap',swap,'2026-01-25T18:00:00Z'),/article 29/);
  early.cycles[0].sessions[3].status='closed';
  assert.throws(()=>applyAction(early,'chair','swap',swap,now),/troisième/);
 });

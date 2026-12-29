@@ -1,8 +1,9 @@
+import {readers} from './roles.ts';
 import {allocate,check,type State,type Member} from './domain.ts';
 import type {SourceArchive} from './sources/model.ts';
 import {correctedRecords} from './sources/corrections.ts';
 
-export const goldReaders=['president','treasurer','financial_secretary','investment_director','auditor'];
+export const goldReaders:string[]=readers;
 type Control={ref:string;message:string;memberId?:string;difference?:number};
 export type GoldPeriod={id:string;date:string;factor:number|null;factorRef:string;factorFormula:string;marketSheet:string;pool:number|null;deployed:number|null;marketInterest:number|null;managementExpected:number|null;principal:number|null;interest:number|null;repaid:number|null;due:number|null;nextPrincipal:number|null;nextInterest:number|null;checks:Control[]};
 export type GoldAllocation={id:string;accountId:string;periodId:string;opening:number;net:number;sourceNet:number;sourceInterest:number;interest:number;closing:number;factor:number|null;refs:string[];movementIds:string[];formula:string;issues:Control[]};
@@ -12,7 +13,7 @@ export type GoldRepayment={id:string;accountId:string;periodId:string;ref:string
 export type GoldBook={id:string;asOf:string;accounts:GoldAccount[];periods:GoldPeriod[];allocations:GoldAllocation[];movements:GoldMovement[];repayments:GoldRepayment[];checks:Control[];totals:{opening:number;sourceClosing:number;recalculatedClosing:number;net:number;interest:number}|null};
 export function goldLiveDelta(s:State,bookId:string,asOf:string,memberId:string){
  const cycleIds=new Set(s.cycles.filter(c=>c.takeover?.source===bookId||c.id===bookId||c.id==='source-cycle-'+bookId).map(c=>c.id));
- return s.entries.filter(e=>cycleIds.has(e.cycleId)&&e.memberId===memberId&&e.date>asOf&&!e.relatedId?.startsWith('source-import:')&&['gold','gold_withdrawal','dividend'].includes(e.kind)).reduce((n,e)=>n+e.amount,0);
+ return s.entries.filter(e=>cycleIds.has(e.cycleId)&&e.memberId===memberId&&e.date>asOf&&!e.relatedId?.startsWith('source-import:')&&['gold','gold_withdrawal','gold_seizure','dividend'].includes(e.kind)).reduce((n,e)=>n+e.amount,0);
 }
 const cents=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*100):0;
 // Normalized read model. Source snapshots are evidence, never spendable cash entries.
