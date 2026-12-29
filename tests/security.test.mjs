@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,applyAction,visibleState} from '../lib/domain.ts';
 import {signedMember,submitAdmission,decideAdmission} from '../lib/admissions.ts';
-import {BUREAU} from '../lib/bureau.ts';
+import {MAIN} from '../lib/roles.ts';
 import {canExport,paymentView} from '../lib/access-control.ts';
 
 const base=()=>{
  const s=emptyState();
  s.members=['president','secretary','member','treasurer','auditor','investment_director','financial_secretary','censor'].map((role,i)=>({
-  role:BUREAU.includes(role)?role:'member',id:role,active:true,name:role,email:role+'@example.test',memberCode:'TB237-0000'+(i+1),
+  role:MAIN.includes(role)?role:'member',id:role,active:true,name:role,email:role+'@example.test',memberCode:'TB237-0000'+(i+1),
   userId:'login-'+role,sourceEmail:'source@example.test',shares:1,groups:[1],accessVerified:true
  }));
  return s;

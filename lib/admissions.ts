@@ -26,7 +26,7 @@ export function decideAdmission(original:State,actor:Member,p:any,now=new Date()
   check(!r.existingCode||m,'Identifiant existant introuvable.','Existing member identifier not found.');
   check(!s.members.some(x=>x.id!==m?.id&&(x.email.toLowerCase()===r.email||x.userId===r.userId)),'Cette identité est déjà rattachée.','This identity is already linked.');
   check(!m||canSignIn(m),'Dossier inactif : réactivation distincte requise.','Inactive profile: separate reactivation required.');
-  check(!m||m.role!=='president'&&(m.role==='member'||actor.role==='president'),'La présidence doit vérifier ce dossier du bureau.','The president must verify this officer profile.',403);
+  check(!m||m.role!=='president'&&(m.role==='member'||actor.role==='president'),'La présidence doit vérifier le dossier d’un gestionnaire.','The president must verify a manager’s profile.',403);
   check(!m||m.accessVerified===true&&!!m.email&&m.email.toLowerCase()===r.email,'Vérifiez d’abord le courriel par un canal connu dans Sécurité des membres.','First verify the email via a known channel in Member security.',403);
   check(!m||s.members.filter(x=>x.memberCode===r.existingCode).length===1,'Identifiant ambigu.','Ambiguous identifier.',409);
   check(m||!s.members.some(x=>x.memberCode===r.memberCode),'Identifiant déjà utilisé.','Identifier in use.');

@@ -1,3 +1,4 @@
+import {readers} from '../roles.ts';
 import type {State, Member, Entry} from '../domain.ts';
 import {activeCycle,visibleState} from '../domain.ts';
 import type {SourceArchive} from './model.ts';
@@ -7,7 +8,7 @@ import {correctedRecords} from './corrections.ts';
 // rows into the operational journal, approval checks or the available cash.
 export function sheetState(s:State,actor:Member,a:SourceArchive){
  const view=visibleState(s,actor);
- if(!['president','financial_secretary','investment_director'].includes(actor.role))return view;
+ if(!readers.includes(actor.role))return view;
  const c=activeCycle(view),u=a.tontineUpdate;
  if(!c||!u||u.through!==a.retrievedAt||c.takeover?.source!==u.source)return view;
  const dates=new Map(c.sessions.filter(x=>x.type==='ordinary').map(x=>[x.date,x.id]));

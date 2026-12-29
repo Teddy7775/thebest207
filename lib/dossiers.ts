@@ -2,7 +2,7 @@ import {check,text,uid,businessDay} from './domain.ts';
 import type {Member,Role,State} from './domain.ts';
 import {executeSeizure,type DefaultCase} from './defaults.ts';
 
-// Internal correspondence of the committee. Messages and decisions are only
+// Internal correspondence of the three main managers. Messages and decisions are only
 // ever added: there is no action that edits or deletes them.
 export type DossierFile={id:string;name:string;type:string;size:number;sha256:string};
 export type Seizure={source:'gold'|'tontine';amount:number};
@@ -27,7 +27,7 @@ export const canDecide=(s:State,actor:Member,m:DossierMessage)=>m.decision?.stat
 function announce(s:State,actor:Member,now:string,d:Dossier){
  const to=s.members.filter(m=>m.active&&m.id!==actor.id&&canReadDossier(m,d)).map(m=>m.id);
  // No subject or name here: the secretary's office can list every notice.
- if(to.length)s.notices.push({id:uid(),to,category:'personal',subject:'Dossiers du bureau : nouveau message / Committee files: new message',body:'Ouvrez « Dossiers du bureau » pour le lire. / Open “Committee files” to read it.',channel:'inapp',status:'published',at:now,scheduledFor:businessDay(now,s.settings.timezone),readBy:[]});
+ if(to.length)s.notices.push({id:uid(),to,category:'personal',subject:'Dossiers de gestion : nouveau message / Management files: new message',body:'Ouvrez « Dossiers de gestion » pour le lire. / Open “Management files” to read it.',channel:'inapp',status:'published',at:now,scheduledFor:businessDay(now,s.settings.timezone),readBy:[]});
 }
 export function addMessage(s:State,actor:Member,now:string,d:Dossier,body:string,decision?:Decision){
  check(d.messages.length<500,'Dossier plein : ouvrez-en un nouveau.','File full: open a new one.');
@@ -46,7 +46,7 @@ export function applyDossierAction(s:State,actor:Member,action:string,p:any,now:
   const memberId=p.memberId||undefined;
   check(!memberId||s.members.some(m=>m.id===memberId),'Membre inconnu.','Unknown member.');
   const d:Dossier={id:uid(),subject:text(p.subject,150),memberId,createdBy:actor.id,createdAt:now,messages:[]};
-  check(canWriteDossier(actor,d),'Accès réservé au bureau et au gestionnaire des fonds.','Committee and project director only.',403);
+  check(canWriteDossier(actor,d),'Accès réservé aux trois gestionnaires principaux.','Committee and project director only.',403);
   addMessage(s,actor,now,d,text(p.text,4000));list.push(d);return;
  }
  const d=list.find(d=>d.id===p.id);
@@ -64,7 +64,7 @@ export function applyDossierAction(s:State,actor:Member,action:string,p:any,now:
  const m=d.messages.find(m=>m.id===p.messageId);
  check(action==='decideDossier'&&m?.decision?.status==='pending'&&typeof p.approve==='boolean'&&p.confirm===true,'Décision en attente requise.','A pending decision is required.',409);
  // The author may withdraw a proposal; anything else needs the other signature.
- check(jointPair(s.members.find(v=>v.id===m.by),actor,concernedBy(s,m))||!p.approve&&m.by===actor.id,'La décision exige deux personnes : le gestionnaire des fonds et un responsable financier du bureau.','A decision requires two people: the project director and a finance officer.',403);
+ check(jointPair(s.members.find(v=>v.id===m.by),actor,concernedBy(s,m))||!p.approve&&m.by===actor.id,'La décision exige deux personnes : le gestionnaire des fonds et la présidence ou le secrétaire financier.','A decision requires two people: the project director and a finance officer.',403);
  if(p.approve&&m.decision.seizure)executeSeizure(s,actor,now,d.defaultId!,m.decision.seizure);
  Object.assign(m.decision,{status:p.approve?'adopted':'rejected',by:actor.id,at:now});
  announce(s,actor,now,d);

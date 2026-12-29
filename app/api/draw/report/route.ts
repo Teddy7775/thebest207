@@ -7,6 +7,6 @@ export async function GET(req:Request){try{
  check(cycle,'Aucun tirage enregistré pour le moment.','No draw has been recorded yet.',404);
  // A live draw already showed every rank to every member. Otherwise members
  // only see their own turns, as in their personal space.
- check(actor.role!=='member'||liveProof(cycle),'Ce rapport est réservé au bureau. Vos rangs sont dans votre espace.','This report is for the committee. Your ranks are in your space.',403);
+ check(actor.role!=='member'||liveProof(cycle),'Ce rapport est réservé aux gestionnaires. Vos rangs sont dans votre espace.','This report is for the managers. Your ranks are in your space.',403);
  return json({report:drawReport(state,cycle)});
 }catch(e){return fail(e);}}

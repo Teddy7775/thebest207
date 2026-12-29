@@ -45,7 +45,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 **Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
 
-1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétaire financier choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
+1. **Dossier existant** : dans Centre de commande → Décisions de gestion → Sécurité des membres, la présidence ou le secrétaire financier choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
 2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
@@ -54,7 +54,7 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 14
 
-Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, le renouvellement du bureau et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
+Le bloc **Décisions de gestion** centralise les changements de durée, les permutations de séances, les gestionnaires de l’application et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
 
 - Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
 - Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
@@ -174,22 +174,26 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   l’adresse de la présidence, en minuscules.
 - RESEND_API_URL remplace l’adresse du service d’envoi pour les essais locaux.
 
-### Bureau et renouvellement (lib/bureau.ts)
+### Gestionnaires de l’application (lib/roles.ts, lib/managers.ts)
 
-- Trois fonctions seulement gèrent l’association : présidence, secrétaire financier et
-  directeur des projets (fonds d’investissement). Toute autre personne est un membre et
-  ne voit que son propre dossier. Les anciennes fonctions (trésorerie, secrétariat,
-  censeur, contrôle) enregistrées auparavant ne donnent plus aucun droit.
-- Le secrétaire financier reprend le secrétariat, l’appel et les sanctions.
-- Le renouvellement nomme les trois personnes ensemble, avec la référence du vote. Une
-  personne du bureau propose, une autre confirme. Tout change alors d’un seul coup, et
-  chaque personne dont la fonction change doit se reconnecter avec sa propre adresse.
-- La présidence nomme seule uniquement quand aucun autre responsable ne peut confirmer,
-  par exemple pour le premier bureau. L’historique des bureaux l’indique.
+- Les gestionnaires de l’application ne sont ni le bureau exécutif ni le comité
+  directeur de l’association. Siéger dans ces instances ne donne aucun accès ici.
+- Trois gestionnaires principaux : présidence, secrétaire financier et directeur des
+  projets (fonds d’investissement). Ils décident et signent selon leur fonction.
+- Un ou deux gestionnaires supplémentaires, facultatifs : ils voient les données,
+  saisissent, corrigent et préparent les demandes. Ils n’approuvent ni sortie de fonds,
+  ni prêt, ni saisie, ne clôturent pas de séance et ne changent pas les accès.
+- Toute autre personne est un membre et ne voit que son propre dossier. Les anciennes
+  fonctions (trésorerie, secrétariat, censeur, contrôle) ne donnent plus aucun droit.
+- Un changement (remplacement, ajout ou retrait) indique la référence de la décision. Un
+  gestionnaire principal propose, un autre confirme. Chaque personne dont l’accès change
+  doit se reconnecter avec sa propre adresse.
+- La présidence nomme seule uniquement quand aucun autre gestionnaire principal ne peut
+  confirmer, par exemple la première fois. L’historique l’indique.
 - Si un défaut concerne le directeur des projets, la présidence et le secrétaire
   financier signent ensemble.
 - Ces droits valent dans l’application. L’accès au compte d’hébergement, qui contient la
-  base, se transmet séparément à chaque renouvellement.
+  base, se transmet séparément.
 
 ### Catégories, participants et rapport du tirage (lib/enrollment.ts, lib/draw-report.ts)
 
@@ -233,7 +237,7 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
   pas de preuve vérifiable.
 - La migration 0002 crée les tables draws et draw_contributions.
 
-### Dossiers du bureau (lib/dossiers.ts, app/api/dossiers)
+### Dossiers de gestion (lib/dossiers.ts, app/api/dossiers)
 
 - Échanges entre le directeur des projets et le bureau, avec pièces jointes (PDF, JPG,
   PNG, DOCX, XLSX ; 3 par message, 5 Mo chacune) conservées dans R2.

@@ -1,4 +1,5 @@
 'use client';
+import {recorders} from '@/lib/roles';
 import React,{useState,useEffect} from 'react';
 import {ArrowUpRight,CalendarDays,ChartPie,Plus,Search,Wallet} from 'lucide-react';
 import {activeCycle,businessDay,outstanding,type State,type Member} from '@/lib/domain';
@@ -46,7 +47,7 @@ type Props={state:State;actor:Member;lang:Lang;demo:boolean;day?:string;act:(act
 export default function MarketCenter({state:s,actor,lang,demo,day,act,go,profile,deposit,withdraw}:Props){
  const {t,fmt}=locale(lang),cycle=activeCycle(s),date=day||businessDay(undefined,s.settings.timezone);
  const [q,setQ]=useState(''),[amount,setAmount]=useState('1000'),[references,setReferences]=useState<MarketReference[]>([]),[failed,setFailed]=useState(false),[mode,setMode]=useState<InterestMode>('withheld'),[reason,setReason]=useState('');
- const writer=['president','financial_secretary'].includes(actor.role);
+ const writer=recorders.includes(actor.role);
  useEffect(()=>{
   let active=true;setReferences([]);setFailed(false);
   if(s.cycles.some(c=>c.takeover))fetch(demo?'/api/gold?mode=trial':'/api/gold',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json() as {references:MarketReference[]};if(active)setReferences(data.references);}).catch(()=>{if(active)setFailed(true);});

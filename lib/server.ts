@@ -11,7 +11,7 @@ import { encodeState, decodeState } from './codec';
 import {emailLogin,sessionUser} from './session';
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { State, Member, RuleError, check, businessDay } from './domain';
-import {retireOffices} from './bureau';
+import {retireOffices} from './managers';
 import {accrueLateInterest} from './late-interest';
 export function db(){if(!env.DB)throw new RuleError('Service de données indisponible. Réessayez. | Data service unavailable. Please retry.',503);return env.DB;}
 export function runtime(){return env as unknown as Record<string,string>;}

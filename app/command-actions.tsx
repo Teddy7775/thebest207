@@ -1,4 +1,5 @@
 'use client';
+import {isMain} from '@/lib/roles';
 import React,{useState} from 'react';
 import {CalendarDays,ListOrdered,ShieldCheck,Landmark,SlidersHorizontal,ChevronRight} from 'lucide-react';
 import {activeCycle,monthAdd,payoutAmount,type State,type Member} from '@/lib/domain';
@@ -35,7 +36,7 @@ export default function CommandActions(props:Props){
   ['order',ListOrdered,t('Ordre de passage','Turn order'),!!c,review.length],
   ['dates',CalendarDays,t('Durée du cycle','Cycle duration'),!!c,0],
   ['credit',Landmark,t('Politique de crédit','Credit policy'),president,0],
-  ['access',ShieldCheck,t('Bureau & accès','Committee & access'),true,s.renewal&&s.renewal.by!==actor.id?1:0]
+  ['access',ShieldCheck,t('Gestionnaires & accès','Managers & access'),true,isMain(actor)&&s.renewal&&s.renewal.by!==actor.id?1:0]
  ] as const;
  const active=tabs.find(v=>v[0]===section&&v[3]);
  const last=c?.sessions.map(x=>x.date).sort().at(-1);
@@ -54,7 +55,7 @@ export default function CommandActions(props:Props){
   </form>;
  }
  return <section className="panel cc-block decisions" id="cc-controls">
-  <div className="cc-row"><h2><SlidersHorizontal size={18}/> {t('Décisions du bureau','Committee decisions')}</h2>
+  <div className="cc-row"><h2><SlidersHorizontal size={18}/> {t('Décisions de gestion','Management decisions')}</h2>
    <button className="text-button" onClick={()=>go('command:cycle')}>{t('Ouverture et tirage','Opening and draw')}<ChevronRight size={14}/></button></div>
   <div className="decision-tabs">{tabs.map(([id,Icon,label,show,count])=>show&&<button key={id} aria-expanded={id===section} onClick={()=>selectSection(section===id?'':id)}><Icon size={17}/>{label}{!!count&&<b>{count}</b>}</button>)}</div>
   {active&&<div className="decision-body" data-protect="" key={section}>

@@ -1,4 +1,5 @@
 'use client';
+import {recorders} from '@/lib/roles';
 import React from 'react';
 import {ShieldCheck} from 'lucide-react';
 import {balance,type Member,type State} from '@/lib/domain';
@@ -20,14 +21,14 @@ export function ArrearActions({state:s,actor,lang,day,open,row}:Props&{row:{memb
  const meetings=s.cycles.filter(c=>c.status==='active').flatMap(c=>c.sessions).filter(x=>x.status==='planned'&&x.date<=day);
  const loanId=row.kind==='loan'?row.id.slice(5):undefined,known=cases.some(d=>loanId?d.loanId===loanId:d.items?.some(v=>v.sessionId===row.sessionId));
  const canDeclare=(finance(actor)||actor.role==='investment_director')&&actor.id!==m.id&&!known&&(row.kind==='contribution'&&closed||row.kind==='loan');
- return <>{finance(actor)&&closed&&<button className="text-button" onClick={()=>open({title:t('Encaisser un arriéré','Receive arrears'),action:'arrearsPayment',payload:{memberId:m.id,kind:row.kind,method:'cash'},
+ return <>{recorders.includes(actor.role)&&closed&&<button className="text-button" onClick={()=>open({title:t('Encaisser un arriéré','Receive arrears'),action:'arrearsPayment',payload:{memberId:m.id,kind:row.kind,method:'cash'},
    description:m.name+' · '+t('Total des arriérés : ','Total arrears: ')+fmt(total)+'. '+t('Le versement règle d’abord la séance la plus ancienne.','The payment settles the oldest meeting first.'),
    fields:[{name:'amount',label:t('Montant reçu (USD)','Amount received (USD)'),type:'number',value:row.remaining/100},
     ...(meetings.length?[{name:'sessionId',label:t('Reçu pendant','Received during'),type:'select',value:meetings.find(x=>x.date===day)?.id||'none',options:[{value:'none',label:t('Hors séance','Outside a meeting')},...meetings.map(x=>({value:x.id,label:t('Séance du ','Meeting of ')+x.date}))]}]:[]),
     {name:'memo',label:t('Référence','Reference'),required:false},
     ...(row.kind==='contribution'?[{name:'denominationConfirmed',type:'checkbox',label:t('Espèces reçues, coupures de 20 $ et plus.','Cash received, banknotes of $20 or more.')}]:[])]})}>{t('Encaisser','Receive')}</button>}
  {canDeclare&&<button className="text-button" onClick={()=>open({title:t('Constater un défaut de paiement','Record a payment default'),action:'declareDefault',payload:{memberId:m.id,kind:row.kind,loanId},
-   description:m.name+' · '+fmt(loanId?row.remaining:total)+'. '+t('Le constat prend effet après la validation d’une seconde personne. Il faut le gestionnaire des fonds et un responsable financier du bureau.','It takes effect once a second person approves. It requires the project director and a committee finance officer.'),
+   description:m.name+' · '+fmt(loanId?row.remaining:total)+'. '+t('Le constat prend effet après la validation d’une seconde personne. Il faut le gestionnaire des fonds et la présidence ou le secrétaire financier.','It takes effect once a second person approves. It requires the project director and a committee finance officer.'),
    fields:[{name:'reference',type:'textarea',label:t('Relances effectuées et référence de la décision','Reminders sent and decision reference')}]})}>{t('Constater le défaut','Record default')}</button>}</>;
 }
 export default function DefaultCases({state:s,actor,lang,day,open}:Props){

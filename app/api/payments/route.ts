@@ -1,3 +1,4 @@
+import {readers} from '@/lib/roles';
 import {signedMember} from '@/lib/admissions';
 import {paymentView} from '@/lib/access-control';
 import {deliverReceipt,drainReceipts} from '@/lib/payments/delivery';
@@ -7,10 +8,10 @@ import { paymentConfig,createCheckout } from '@/lib/payments/providers';
 import { newPayment,settlePayment } from '@/lib/payments/ledger';
 import { mutatePaymentState,reconcilePayment } from '@/lib/payments/service';
 export const dynamic='force-dynamic';
-export async function GET(){try{const c=await context(),finance=['president','financial_secretary','investment_director'].includes(c.actor.role);return json({config:paymentConfig(runtime()),payments:(c.state.payments||[]).filter(p=>finance||p.memberId===c.actor.id).map(p=>paymentView(p,c.actor))});}catch(e){return fail(e);}}
+export async function GET(){try{const c=await context(),finance=readers.includes(c.actor.role);return json({config:paymentConfig(runtime()),payments:(c.state.payments||[]).filter(p=>finance||p.memberId===c.actor.id).map(p=>paymentView(p,c.actor))});}catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  const input=await body(req),c=await context(),finance=['president','financial_secretary'].includes(c.actor.role);
- if(input.action==='process'){check(['president','financial_secretary','investment_director'].includes(c.actor.role),'Accès financier requis.','Finance access required.',403);const cfg=paymentConfig(runtime());const pending=(c.state.payments||[]).filter(p=>p.providerId&&['pending','creating'].includes(p.status)&&cfg[p.provider].configured).slice(0,4);let checked=0;for(const p of pending){try{await reconcilePayment(p.id,true);checked++;}catch{/* keep pending and expose provider check action */}}await drainReceipts(4);return json({checked});}
+ if(input.action==='process'){check(readers.includes(c.actor.role),'Accès financier requis.','Finance access required.',403);const cfg=paymentConfig(runtime());const pending=(c.state.payments||[]).filter(p=>p.providerId&&['pending','creating'].includes(p.status)&&cfg[p.provider].configured).slice(0,4);let checked=0;for(const p of pending){try{await reconcilePayment(p.id,true);checked++;}catch{/* keep pending and expose provider check action */}}await drainReceipts(4);return json({checked});}
  if(input.action==='create'){
   check(['stripe','paypal'].includes(input.provider),'Prestataire invalide.','Invalid provider.');const cfg=paymentConfig(runtime()),provider=input.provider as 'stripe'|'paypal';check(cfg[provider].configured&&cfg[provider].kinds.includes(input.kind),'Paiement non activé pour cette catégorie.','Payment not enabled for this category.',503);
   const existing=c.state.payments?.find(p=>p.id===input.id);if(existing)check(existing.createdBy===c.actor.id&&existing.memberId===input.memberId&&existing.amount===input.amount&&existing.kind===input.kind&&existing.provider===provider&&existing.sessionId===(input.sessionId||undefined)&&existing.fineId===(input.fineId||undefined),'Identifiant déjà utilisé pour une autre demande.','Identifier already used for a different request.',409);

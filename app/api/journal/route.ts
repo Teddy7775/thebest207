@@ -1,10 +1,11 @@
+import {readers} from '@/lib/roles';
 import {check} from '@/lib/domain';
 import {journalCheck,type JournalCount} from '@/lib/journal';
 import {backupPrefix,bucket,context,db,fail,json} from '@/lib/server';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{
  const c=await context();
- check(['president','financial_secretary','investment_director'].includes(c.actor.role),'Accès financier requis.','Finance access required.',403);
+ check(readers.includes(c.actor.role),'Accès financier requis.','Finance access required.',403);
  const key=new URL(req.url).searchParams.get('backup');
  if(key){
   // A full copy holds every member's data: same right as the full export.

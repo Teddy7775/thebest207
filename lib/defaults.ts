@@ -1,3 +1,4 @@
+import {recorders} from './roles.ts';
 import {goldHolding} from './gold-operations.ts';
 import {dueFor,payoutEntries} from './tontine.ts';
 import {ordinary} from './beneficiary-order.ts';
@@ -111,9 +112,9 @@ export function withholdFromPayout(s:State,actor:Member,now:string,q:Proposal,sp
 
 export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:string){
  const day=businessDay(now,s.settings.timezone),list=s.defaults??=[];
- check(defaultOfficers.includes(actor.role),'Votre rôle ne permet pas cette opération.','Your role cannot perform this action.',403);
+ check((action==='arrearsPayment'?recorders:defaultOfficers).includes(actor.role),'Votre rôle ne permet pas cette opération.','Your role cannot perform this action.',403);
  if(action==='arrearsPayment'){
-  check(officers.includes(actor.role),'Accès trésorerie requis.','Treasury access required.',403);
+  check(recorders.includes(actor.role),'Accès trésorerie requis.','Treasury access required.',403);
   let amount=cents(p.amount);const rows=arrearsOf(s,p.memberId).filter(r=>r.kind===p.kind);
   check(amount<=rows.reduce((n,r)=>n+r.remaining,0),'Le versement dépasse les arriérés de ce membre.','Payment exceeds this member’s arrears.');
   if(p.kind==='contribution')check(p.method==='cash'&&p.denominationConfirmed===true,'Confirmez les espèces reçues, en coupures de 20 $ et plus.','Confirm cash received in banknotes of $20 or more.');
@@ -155,7 +156,7 @@ export function applyDefaultAction(s:State,actor:Member,action:string,p:any,now:
   check(d.status==='pending'&&typeof p.approve==='boolean'&&p.confirm===true,'Décision explicite requise sur un dossier en attente.','Explicit decision on a pending case required.');
   if(p.approve){
    const first=s.members.find(m=>m.id===d.createdBy);
-   check(jointPair(first,actor,s.members.find(m=>m.id===d.memberId)),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et un responsable financier du bureau.','A default requires two people: the project director and a committee finance officer.',403);
+   check(jointPair(first,actor,s.members.find(m=>m.id===d.memberId)),'Le constat exige deux personnes : le gestionnaire des fonds (directeur des projets) et la présidence ou le secrétaire financier.','A default requires two people: the project director and the president or financial secretary.',403);
    d.amount=defaultOutstanding(s,d);check(d.amount>0,'Cette dette est déjà réglée : rejetez le constat.','This debt is settled: reject the case.');
   }
   d.status=p.approve?'confirmed':'rejected';d.decidedBy=actor.id;d.decidedAt=now;

@@ -1,3 +1,4 @@
+import {isMain,readers,recorders} from './roles.ts';
 import {check,type Member,type State} from './domain.ts';
 import type {Payment} from './payments/model.ts';
 
@@ -20,7 +21,7 @@ export function linkedAccount(s:State,userId:string){
 }
 export const byEmail=(userId:string)=>userId.startsWith(MAIL);
 // Whoever controls the address signs in as the member. Replacing a confirmed
-// one is for the president alone, and the other officers are told.
+// one is for the president alone, and the other managers are told.
 export function changeLoginEmail(s:State,actor:Member,m:Member,email:string,at:string,id:string){
  if(!trustedEmail(m)||m.email.toLowerCase()===email)return;
  check(actor.role==='president','Seule la présidence remplace une adresse déjà vérifiée.','Only the president can replace a verified address.',403);
@@ -36,9 +37,10 @@ export function canManageIdentity(actor:Member,target:Member){
 export function directoryEntry(m:Member,viewer:Member){
  const {userId,sourceEmail,accessSuspended,...entry}=m;
  const registrar=['president','financial_secretary'].includes(viewer.role);
+ const managerReady=isMain(viewer)?canSignIn(m)&&trustedEmail(m):undefined;
  const contact=registrar||viewer.id===m.id;
  return {...entry,email:contact?entry.email:'',phone:contact?entry.phone:undefined,
-  accountLinked:registrar?!!userId:undefined,accessSuspended:registrar?!!accessSuspended:undefined};
+  managerReady,accountLinked:registrar?!!userId:undefined,accessSuspended:registrar?!!accessSuspended:undefined};
 }
 export function paymentView(p:Payment,actor:Member):Payment{
  const {receipt,reviewedBy,checkoutUrl,error,...record}=p;
@@ -56,10 +58,10 @@ export function stripPrivateFields(s:State,actor:Member){
  s.processed=[];
  s.audit=s.audit.map(a=>({...a,actor:a.action==='admissionRequested'?'application':a.actor,
   detail:actor.role==='president'?a.detail:'{}'}));
- if(!registrar)s.notices=s.notices.filter(n=>n.to.includes(actor.id)).map(n=>({...n,to:[actor.id],readBy:(n.readBy||[]).filter(id=>id===actor.id)}));
+ if(!recorders.includes(actor.role))s.notices=s.notices.filter(n=>n.to.includes(actor.id)).map(n=>({...n,to:[actor.id],readBy:(n.readBy||[]).filter(id=>id===actor.id)}));
  s.payments=(s.payments||[]).map(p=>paymentView(p,actor));
  return s;
 }
 export function canExport(role:string,csv:boolean){
- return role==='president'||csv&&['financial_secretary','investment_director'].includes(role);
+ return role==='president'||csv&&(readers as string[]).includes(role);
 }
