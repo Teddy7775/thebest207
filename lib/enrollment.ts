@@ -1,12 +1,61 @@
 import {check,dateAdd} from './domain.ts';
 import {CHARTER} from './charter.ts';
+import {ordinary} from './beneficiary-order.ts';
+import type {Cycle,State} from './domain.ts';
 // Draw categories and the list of names entered by the committee. The category
 // number is its place in the list: category 1 is drawn first.
 export type Category={name:string;rule:string};
 export type NewMember={key:string;name:string;phone:string;email:string};
-export type Row={memberId:string;selected:boolean;shares:string;groups:number[];name:string;code:string;fresh?:NewMember};
+export type Row={memberId:string;selected:boolean;shares:string;groups:number[];name:string;code:string;standing:Standing;fresh?:NewMember};
 export const MAX_CATEGORIES=9,MAX_NAMES=20;
-export const emptyCategories=()=>Array.from({length:MAX_CATEGORIES},()=>({name:'',rule:''}));
+
+// What article 28 looks at. Two failures or more in one cycle count, not one.
+export type Standing={seniority:''|'senior'|'one'|'new';absent:boolean;failed:boolean};
+export const unknownStanding:Standing={seniority:'',absent:false,failed:false};
+export const article28Categories=():Category[]=>[
+ ['Anciens présents','Premier nom des anciens membres présents au tirage'],
+ ['Anciens absents','Premier nom des anciens membres absents'],
+ ['Un tour fait, présents','Premier nom des nouveaux présents qui ont fait un tour complet'],
+ ['Anciens, 2e nom','Anciens membres qui veulent un nom de plus'],
+ ['Un tour fait, absents','Premier nom des nouveaux absents qui ont fait un tour complet'],
+ ['Nouveaux présents','Premier nom des nouveaux membres présents'],
+ ['Anciens, 3e nom ; un tour fait, 2e nom','Troisième nom des anciens présents, deuxième nom de ceux qui ont fait un tour'],
+ ['Nouveaux, 2e nom','Deuxième nom des nouveaux membres'],
+ ['Deux échecs ou plus','Anciens et nouveaux qui ont échoué au moins deux fois au cycle précédent']
+].map(([name,rule])=>({name,rule}));
+const titles=JSON.stringify(article28Categories().map(c=>c.name));
+export const followsArticle28=(categories:Category[]|undefined)=>JSON.stringify(categories?.map(c=>c.name))===titles;
+// Category of someone's nth name, or 0 when the article does not say: a new
+// member who is absent, an absent senior's third name, a fourth name. The
+// committee then decides.
+export function article28(p:Standing,nth:number){
+ if(p.failed)return 9;
+ if(p.seniority==='senior')return nth===1?(p.absent?2:1):nth===2?4:nth===3&&!p.absent?7:0;
+ if(p.seniority==='one')return nth===1?(p.absent?5:3):nth===2?7:0;
+ if(p.seniority==='new')return nth===1?(p.absent?0:6):nth===2?8:0;
+ return 0;
+}
+export const refile=(row:Row,all=false):Row=>({...row,groups:row.groups.map((g,i)=>g&&!all?g:article28(row.standing,i+1))});
+// Names filed elsewhere than the article says, for the committee to confirm.
+export const deviations=(rows:Row[])=>rows.filter(r=>r.selected).flatMap(r=>r.groups.map((group,i)=>({name:r.name,nth:i+1,group,expected:article28(r.standing,i+1)})).filter(v=>v.group&&v.expected&&v.group!==v.expected));
+export const FAILURES=['failure_before','failure_after'];
+// Starting point for the committee. Imported members have no history of
+// completed cycles here, so theirs is left to fill in rather than guessed.
+export function standingFor(s:State,memberId:string,previous?:Cycle):Standing{
+ const m=s.members.find(v=>v.id===memberId),known=previous?.standings?.[memberId]?.seniority,took=!!previous&&(previous.participants?.some(p=>p.memberId===memberId)??true);
+ const cycles=(m?.completedCycles||0)+(took&&previous!.status!=='closed'?1:0);
+ const seniority=known==='senior'||known==='one'?'senior':known==='new'?'one':cycles>=2?'senior':!m||m.sourceKey?'':cycles===1?'one':'new';
+ const rounds=new Set(previous?ordinary(previous).map(x=>x.id):[]);
+ return {seniority,absent:false,failed:new Set(s.fines.filter(f=>f.memberId===memberId&&!f.waived&&FAILURES.includes(f.reason)&&rounds.has(f.sessionId||'')).map(f=>f.sessionId)).size>=2};
+}
+export function cleanStandings(value:unknown,ids:string[]):Record<string,Standing>|undefined{
+ if(!value||typeof value!=='object')return undefined;
+ const all=value as Record<string,Partial<Standing>|undefined>;
+ return Object.fromEntries(ids.filter(id=>Object.hasOwn(all,id)).map(id=>{
+  const v=all[id],seniority=v?.seniority??'';check((['','senior','one','new'] as string[]).includes(seniority),'Ancienneté invalide.','Invalid seniority.');
+  return [id,{seniority,absent:v?.absent===true,failed:v?.failed===true}];
+ }));
+}
 
 export function cleanCategories(value:unknown):Category[]|undefined{
  if(value===undefined||value===null)return undefined;
@@ -50,7 +99,7 @@ export function resize(row:Row,shares:string):Row{
  return {...row,shares,...(n?{groups:Array.from({length:n},(_,i)=>row.groups[i]||0)}:{})};
 }
 export type Placed={rows:Row[];created:string[];added:string[];moved:string[];extra:string[];skipped:{name:string;reason:'already'|'several'|'limit'|'inactive'}[]};
-// Put pasted names in one category. "place" files each person once; "extra"
+// Put pasted names in one category; 0 leaves the category to be worked out. "place" files each person once; "extra"
 // gives one more name to people who already take part.
 export function placeNames(rows:Row[],names:ReturnType<typeof parseNames>,group:number,mode:'place'|'extra',inactive:string[],newKey:()=>string):Placed{
  const out:Placed={rows:[...rows],created:[],added:[],moved:[],extra:[],skipped:[]};
@@ -59,7 +108,7 @@ export function placeNames(rows:Row[],names:ReturnType<typeof parseNames>,group:
   if(!row){
    if(inactive.some(n=>sameName(n,v.name))){out.skipped.push({name:v.name,reason:'inactive'});continue;}
    const key=newKey();
-   out.rows.push({memberId:key,selected:true,shares:'1',groups:[group],name:v.name,code:'',fresh:{key,...v}});out.created.push(v.name);continue;
+   out.rows.push({memberId:key,selected:true,shares:'1',groups:[group],name:v.name,code:'',standing:{...unknownStanding,seniority:'new'},fresh:{key,...v}});out.created.push(v.name);continue;
   }
   if(!row.selected){out.rows[i]={...row,selected:true,shares:'1',groups:[group]};out.added.push(row.name);continue;}
   if(mode==='extra'){

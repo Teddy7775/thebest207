@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {applyAction,emptyState,schedule} from '../lib/domain.ts';
-import {suggestDates,emptyCategories,parseNames,placeNames,renumber,sameName} from '../lib/enrollment.ts';
+import {applyAction,emptyState,schedule,visibleState} from '../lib/domain.ts';
+import {article28,article28Categories,deviations,followsArticle28,refile,standingFor,suggestDates,parseNames,placeNames,renumber,sameName} from '../lib/enrollment.ts';
 import {calendarRows,drawReport,reportCycle,resultRows} from '../lib/draw-report.ts';
 
 const now='2027-01-30T18:00:00Z',dates={start:'2027-01-30',end:'2027-12-18',ageDates:['2027-01-30','2027-05-15','2027-08-21']};
@@ -26,14 +26,14 @@ test('la même personne est reconnue malgré la casse, les accents, l’ordre ou
  assert.ok(!sameName('Marthe Exemple','Marthe Élise Exemple'));assert.ok(!sameName('','-'));
 });
 test('classer des noms : création, second nom, demi-nom en dernier, rien n’est doublé par erreur',()=>{
- let k=0;const key=()=>'n'+(++k),row=(name,selected,shares,groups)=>({memberId:name,selected,shares,groups,name,code:''});
+ let k=0;const key=()=>'n'+(++k),row=(name,selected,shares,groups)=>({memberId:name,selected,shares,groups,name,code:'',standing:{seniority:'',absent:false,failed:false}});
  const rows=[row('Awa',true,'1',[0]),row('Ben',false,'2',[1,1]),row('Cleo',true,'1.5',[1,2]),row('Dan',true,'2',[1,0])];
  const a=placeNames(rows,parseNames('Awa\nBen\nCleo\nDan\nEve\nEve\nFay'),3,'place',['Fay'],key);
  assert.deepEqual(a.rows.map(r=>[r.name,r.shares,r.groups]),[['Awa','1',[3]],['Ben','1',[3]],['Cleo','1.5',[1,2]],['Dan','2',[1,3]],['Eve','1',[3]]]);
  assert.deepEqual(a.created,['Eve']);assert.deepEqual(a.skipped.map(v=>v.name+':'+v.reason),['Cleo:several','Eve:already','Fay:inactive']);
  const b=placeNames(a.rows,parseNames('Cleo'),3,'extra',[],key).rows[2];
  assert.deepEqual([b.shares,b.groups],['2.5',[1,3,2]]);
- assert.deepEqual(renumber([b],g=>g===1?0:g-1)[0].groups,[0,2,1]);assert.equal(emptyCategories().length,9);
+ assert.deepEqual(renumber([b],g=>g===1?0:g-1)[0].groups,[0,2,1]);
 });
 test('une préparation incomplète s’enregistre mais ne s’ouvre pas',()=>{
  const p=plan();p.participants[1].groups=[0];
@@ -74,4 +74,36 @@ test('calendrier proposé : une séance tous les 14 jours, chaque AGE à la plac
   assert.equal(list.length,23);assert.deepEqual(list.map((x,i)=>x.type==='age'?i:-1).filter(i=>i>=0),[0,8,15]);
   assert.ok(list.every((x,i)=>!i||Date.parse(x.date)-Date.parse(list[i-1].date)===14*86400000));assert.equal(list.at(-1).date,d.end);
  }
+});
+const is=(seniority,absent=false,failed=false)=>({seniority,absent,failed});
+test('article 28 : chaque nom dans la bonne catégorie, et rien d’inventé quand l’article se tait',()=>{
+ const files=(p)=>[1,2,3,4].map(n=>article28(p,n));
+ assert.deepEqual(files(is('senior')),[1,4,7,0]);assert.deepEqual(files(is('senior',true)),[2,4,0,0]);
+ assert.deepEqual(files(is('one')),[3,7,0,0]);assert.deepEqual(files(is('one',true)),[5,7,0,0]);
+ assert.deepEqual(files(is('new')),[6,8,0,0]);assert.deepEqual(files(is('new',true)),[0,8,0,0]);
+ for(const p of ['senior','one','new',''])assert.deepEqual(files(is(p,false,true)),[9,9,9,9]);
+ assert.deepEqual(files(is('')),[0,0,0,0]);
+ const c=article28Categories();assert.equal(c.length,9);assert.ok(followsArticle28(c)&&!followsArticle28(c.slice(1))&&!followsArticle28(undefined));
+ assert.ok(c.every(v=>v.name.length<=60));
+});
+test('le reclassement garde les choix du bureau et signale les écarts',()=>{
+ const row={memberId:'a',selected:true,shares:'2',groups:[6,0],name:'Awa',code:'',standing:is('senior')};
+ assert.deepEqual(refile(row).groups,[6,4]);assert.deepEqual(refile(row,true).groups,[1,4]);
+ assert.deepEqual(deviations([refile(row)]),[{name:'Awa',nth:1,group:6,expected:1}]);assert.deepEqual(deviations([refile(row,true),{...row,selected:false}]),[]);
+});
+test('ancienneté : un tour de plus à chaque cycle, inconnue pour un membre importé, deux échecs distincts comptés',()=>{
+ const s=drawn(),c=s.cycles[0],r=c.sessions.filter(x=>x.type==='ordinary'),n=s.members.at(-1).id;
+ assert.equal(standingFor(s,'p',c).seniority,'senior');assert.equal(standingFor(s,n,c).seniority,'one');
+ c.standings={[n]:is('one'),p:is('new')};assert.equal(standingFor(s,n,c).seniority,'senior');assert.equal(standingFor(s,'p',c).seniority,'one');
+ s.members[1].sourceKey='x';s.members[1].completedCycles=0;assert.equal(standingFor(s,'s',c).seniority,'');
+ const fine=(sessionId,reason='failure_before',waived=false)=>s.fines.push({id:'f'+s.fines.length,memberId:'m',sessionId,reason,amount:5000,paid:0,due:'2027-03-01',doubled:false,waived});
+ fine(r[0].id);fine(r[0].id,'failure_after');fine(r[1].id,'tontine_late');fine(r[2].id,'failure_before',true);assert.equal(standingFor(s,'m',c).failed,false);
+ fine(r[3].id,'failure_after');assert.equal(standingFor(s,'m',c).failed,true);
+});
+test('ancienneté et échecs suivent le dossier du nouveau membre et restent cachés aux membres',()=>{
+ let s=applyAction(base(),'s','saveCyclePlan',plan({standings:{n1:is('new'),p:is('senior',true),zz:is('one')}}),now);
+ const id=s.members.at(-1).id;assert.deepEqual(s.cyclePlan.standings,{p:is('senior',true),[id]:is('new')});
+ s=applyAction(s,'p','openCyclePlan',{planId:s.cyclePlan.id,confirm:true},now);assert.deepEqual(s.cycles[0].standings[id],is('new'));
+ assert.equal(visibleState(s,s.members.find(m=>m.id==='m')).cycles[0].standings,undefined);
+ assert.throws(()=>applyAction(base(),'s','saveCyclePlan',plan({standings:{p:is('roi')}}),now),/Ancienneté/);
 });

@@ -179,6 +179,10 @@ répartition est la même dans les deux cas : l’épargne seule ne rapporte pas
 - La préparation du cycle suit quatre étapes : calendrier, catégories, participants,
   vérification. Le bureau nomme de 1 à 9 catégories, dans l’ordre du tirage, puis classe
   chaque nom. Une personne peut avoir plusieurs noms dans des catégories différentes.
+- Les neuf catégories de l’article 28 sont proposées. Chaque nom y est classé selon
+  l’ancienneté, la présence et les échecs (deux au moins au cycle précédent). Le bureau
+  peut changer un classement ; les écarts sont listés avant l’enregistrement. Un cas que
+  l’article ne prévoit pas reste à décider. L’ancienneté des membres importés est à saisir.
 - Les noms se saisissent ou se collent depuis Excel, une personne par ligne. Un membre
   existant est reconnu malgré la casse, les accents et l’ordre des mots. Un nouveau
   membre entre au registre avec l’enregistrement ; son e-mail peut être ajouté plus tard.
