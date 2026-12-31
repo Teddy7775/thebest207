@@ -31,7 +31,9 @@ export const schema=[
 type Env=Record<string,string|undefined>;
 export const storeConfigured=(e:Env)=>!!(e.DB_NAME&&e.DB_USER);
 export async function openStore(e:Env):Promise<Pool>{
- const pool=createPool({host:e.DB_HOST||'127.0.0.1',port:Number(e.DB_PORT||3306),user:e.DB_USER,password:e.DB_PASSWORD,
+ // Node may resolve localhost to IPv6 (::1), which the database user is not always granted.
+ const host=!e.DB_HOST||e.DB_HOST==='localhost'?'127.0.0.1':e.DB_HOST;
+ const pool=createPool({host,port:Number(e.DB_PORT||3306),user:e.DB_USER,password:e.DB_PASSWORD,
   database:e.DB_NAME,charset:'utf8mb4',connectionLimit:5,connectTimeout:10000,enableKeepAlive:true});
  // Without strict mode MySQL may silently shorten a value that does not fit.
  pool.on('connection',c=>{c.query("SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION'");});
