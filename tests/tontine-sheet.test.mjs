@@ -6,7 +6,7 @@ const now='2026-07-20T15:00:00Z';
 const act=(s,a,p,who='p')=>applyAction(s,who,a,p,now);
 function sample(){
  const s=emptyState();
- s.members=[['p','president',9],['t','treasurer',7.5],['m','member',1.5]].map(([id,role,shares])=>({id,name:id,role,active:true,docs:true,shares,groups:[]}));
+ s.members=[['p','financial_secretary',9],['t','investment_director',7.5],['m','member',1.5]].map(([id,role,shares])=>({id,name:id,role,active:true,docs:true,shares,groups:[]}));
  const dates=['2026-07-04','2026-07-18','2026-08-01'];
  s.cycles=[{id:'c',name:'Test',start:'2026-07-04',end:'2027-05-01',status:'active',drawn:true,rulesAccepted:true,amount:100000,
   participants:s.members.map(m=>({memberId:m.id,shares:m.shares,groups:[]})),
@@ -17,15 +17,15 @@ function sample(){
  s.entries.push({id:'other',memberId:'m',amount:98000,kind:'gold',account:'gold',cycleId:'c',date:dates[1],sessionId:'x1'});
  return s;
 }
-const request={kind:'payout',memberId:'m',amount:2000000,memo:'Turn',sessionId:'x1'};
+const request={kind:'payout',memberId:'m',amount:2000000,memo:'Turn',sessionId:'x1',payoutMethod:'cash',paidOn:'2026-07-19'};
 for(const payoutMethod of ['cash','bank_transfer'])test('confirmed '+payoutMethod+' payout, cash carry, personal totals and frozen report',()=>{
- let s=act(sample(),'proposeExpense',request);
+ for(const bad of [undefined,'card'])assert.throws(()=>act(sample(),'proposeExpense',{...request,payoutMethod:bad}),/mode de versement/);
+ for(const paidOn of ['2026-07-17','2026-07-21'])assert.throws(()=>act(sample(),'proposeExpense',{...request,payoutMethod,paidOn}),/paiement/);
+ let s=act(sample(),'proposeExpense',{...request,payoutMethod});
  const id=s.proposals[0].id,summary=()=>meetingTontine(s,s.cycles[0],s.cycles[0].sessions[1]);
  assert.equal(summary().remaining,2300000);assert.equal(summary().pending,2000000);
- assert.throws(()=>act(s,'approveExpense',{id,payoutMethod}));
- for(const bad of [undefined,'card'])assert.throws(()=>act(s,'approveExpense',{id,payoutMethod:bad},'t'),/mode de versement/);
- for(const paidOn of ['2026-07-17','2026-07-21'])assert.throws(()=>act(s,'approveExpense',{id,payoutMethod,paidOn},'t'),/paiement/);
- s=act(s,'approveExpense',{id,payoutMethod,paidOn:'2026-07-19'},'t');
+ assert.throws(()=>act(s,'approveExpense',{id}));
+ s=act(s,'approveExpense',{id},'t');
  assert.equal(summary().net,-200000);assert.equal(summary().remaining,300000);assert.equal(summary().pending,0);
  assert.throws(()=>act(s,'proposeExpense',request));
  const mine=personalTontine(visibleState(s,s.members[2]),'m','2026-07-20')[0];
@@ -56,10 +56,9 @@ test('duplicate tickets, oversized ticket, and later receipts cannot fund a seco
  x.beneficiaries.pop();x.beneficiaries[0].weight=1.5;
  assert.throws(()=>act(s,'proposeExpense',request),/seul passage/);
  x.beneficiaries[0].weight=1;s.entries[0].sessionId='x2';
- let next=act(s,'proposeExpense',request);
- const payload={id:next.proposals[0].id,payoutMethod:'cash'};
- assert.throws(()=>act(next,'approveExpense',payload,'t'));
- next=act(next,'approveExpense',{...payload,paymentReference:'Receipt 67 / advance'},'t');
+ assert.throws(()=>act(s,'proposeExpense',request));
+ let next=act(s,'proposeExpense',{...request,paymentReference:'Receipt 67 / advance'});
+ next=act(next,'approveExpense',{id:next.proposals[0].id},'t');
  for(const m of next.members)next.cycles[0].sessions[1].attendance[m.id]={status:'present'};
  next=act(next,'closeSession',{id:'x1'});
  const c=next.cycles[0];

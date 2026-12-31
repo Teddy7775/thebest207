@@ -1,3 +1,4 @@
+import {allow} from './permissions.ts';
 import {meetingTontine} from './tontine.ts';
 import {byTurn,ranks} from './beneficiary-order.ts';
 import {activeCycle,applyAction,businessDay,check,cycleParticipants,outstanding,paidContribution,uid} from './domain.ts';
@@ -12,7 +13,7 @@ export function meetingSnapshot(s:State,c:Cycle,x:Session){const entries=s.entri
 // A whole sheet save is one optimistic-concurrency transaction. Any failing cell rolls it all back.
 export function applyMeetingBatch(original:State,actorId:string,p:any,now:string):State{
  const c=activeCycle(original),x=c?.sessions.find(x=>x.id===p.sessionId),actor=original.members.find(m=>m.id===actorId&&m.active);
- check(actor&&['president','treasurer','financial_secretary','secretary','censor'].includes(actor.role),'Accès bureau requis.','Committee access required.',403);
+ check(actor,'Accès bureau requis.','Committee access required.',403);allow(original,actor,['treasury','market','meetings'],now); // Every cell is checked again below.
  check(c?.status==='active'&&x&&x.status==='planned'&&x.date<=businessDay(now,original.settings.timezone),'Sélectionnez une séance ouverte dont la date est atteinte.','Choose an open meeting whose date has been reached.');
  const hasNotes=p.notes!==undefined;
  if(hasNotes)check(typeof p.notes==='string'&&p.notes.length<=10000,'Notes invalides.','Invalid notes.');

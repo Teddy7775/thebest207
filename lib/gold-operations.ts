@@ -1,3 +1,4 @@
+import {allow,can} from './permissions.ts';
 import {goldPool} from './charter.ts';
 import {activeCycle,allocate,balance,businessDay,dateAdd,check,cycleParticipants,text,uid,type State,type Member,type Entry} from './domain.ts';
 export type GoldBasis={pending?:boolean;approvedBy?:string;approvedAt?:string;rejected?:boolean;id:string;memberId:string;amount:number;asOf:string;at:string;by:string;reference:string;entryIds:string[]};
@@ -46,7 +47,7 @@ export function goldPeriodPreview(s:State,sessionId:string){
  return {cycleId:c.id,sessionId:x.id,date:x.date,receipts,interest,pool,fee,weights,capital,deployed,missing,allocations:!missing.length&&pool&&capital?allocate(pool,weights):[]};
 }
 export function settleGoldPeriod(s:State,actor:Member,sessionId:string,reference:string,now:string){
- check(['president','treasurer','financial_secretary','investment_director'].includes(actor.role),'Accès financier requis.','Finance access required.',403);
+ allow(s,actor,['market','treasury'],now);
  const p=goldPeriodPreview(s,sessionId),c=activeCycle(s)!,x=c.sessions.find(x=>x.id===sessionId)!;
  check(x.status==='planned'&&x.date<=businessDay(now,s.settings.timezone),'AGE ouverte et échue requise.','An open AGE whose date has been reached is required.');
  check(!(s.goldSettlements||[]).some(v=>v.date>=x.date),'Période déjà répartie.','Period already distributed.');
@@ -59,7 +60,7 @@ export function settleGoldPeriod(s:State,actor:Member,sessionId:string,reference
  add('interest_distribution','interest_pending',-p.interest);for(const a of p.allocations)add('dividend','gold',a.amount,a.id);add('management_interest','association',p.fee);(s.goldSettlements??=[]).push(v);return v;
 }
 export function recordGoldBasis(s:State,actor:Member,p:any,now:string){
- check(['financial_secretary','investment_director'].includes(actor.role),'Secrétaire financier ou directeur des projets requis.','Financial secretary or project director required.',403);
+ allow(s,actor,'market',now);
  check(actor.id!==p.memberId,'Votre propre base GOLD doit être vérifiée par un autre responsable.','Another officer must verify your GOLD basis.',403);
  check(s.members.some(m=>m.id===p.memberId),'Membre inconnu.','Unknown member.');check(Number.isSafeInteger(p.amount)&&p.amount>=0,'Montant invalide.','Invalid amount.');
  const day=businessDay(now,s.settings.timezone);check(/^\d{4}-\d{2}-\d{2}$/.test(p.asOf)&&!isNaN(Date.parse(p.asOf))&&p.asOf<=day,'Date de rapprochement invalide.','Invalid reconciliation date.');
@@ -70,7 +71,7 @@ export function recordGoldBasis(s:State,actor:Member,p:any,now:string){
 
 export function decideBasis(s:State,actor:Member,p:any,now:string){
  const b=s.goldBases?.find(v=>v.id===p.id&&v.pending);
- check(b&&['president','financial_secretary','investment_director','treasurer'].includes(actor.role)&&actor.id!==b.by&&actor.id!==b.memberId,'Contre-validation indépendante requise.','Independent review required.',403);
+ check(b&&can(s,actor,['market','countersign'],now)&&actor.id!==b.by&&actor.id!==b.memberId,'Contre-validation indépendante requise.','Independent review required.',403);
  check(typeof p.approve==='boolean'&&p.confirm===true,'Décision explicite requise.','Explicit decision required.');
  if(p.approve){
   const ids=s.entries.filter(e=>e.memberId===b.memberId&&e.date<=b.asOf&&ownedKinds.has(e.kind)).map(e=>e.id);

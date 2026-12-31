@@ -9,12 +9,12 @@ const plan={name:'Next',start,end:'2027-11-01',ageDates:[start,'2027-04-03','202
  participants:[{memberId:'a',shares:.5,groups:[1]},{memberId:'b',shares:1.5,groups:[2,3]}]};
 function fixture(){
  const s=emptyState();
- s.members=['president','secretary','member','member','auditor'].map((role,i)=>({id:['p','s','a','b','u'][i],name:role,role,active:true,shares:1,groups:[6],completedCycles:0,joined:'2025-01-01',email:'example'+i+'@example.test',docs:true,consent:true}));
+ s.members=['financial_secretary','secretary','member','member','auditor'].map((role,i)=>({id:['p','s','a','b','u'][i],name:role,role,active:true,shares:1,groups:[6],completedCycles:0,joined:'2025-01-01',email:'example'+i+'@example.test',docs:true,consent:true}));
  return s;
 }
 const act=(s,id,action,p={})=>applyAction(s,id,action,p,now);
 function opened(){
- const s=act(fixture(),'s','saveCyclePlan',plan);
+ const s=act(fixture(),'p','saveCyclePlan',plan);
  return act(s,'p','openCyclePlan',{confirm:true,planId:s.cyclePlan.id});
 }
 test('next plan survives archival, keeps ledger and current commitments isolated, only latest approved plan opens',()=>{
@@ -23,7 +23,8 @@ test('next plan survives archival, keeps ledger and current commitments isolated
  s.entries.push({id:'gold',amount:1000,cycleId:'old',memberId:'a',account:'gold',kind:'gold'});
  const before=structuredClone(s);
  assert.throws(()=>act(s,'a','saveCyclePlan',plan));
- s=act(s,'s','saveCyclePlan',plan);
+ assert.throws(()=>act(s,'s','saveCyclePlan',plan),/rôle/);
+ s=act(s,'p','saveCyclePlan',plan);
  assert.deepEqual(s.cycles,before.cycles);assert.deepEqual(s.entries,before.entries);
  assert.equal(cycleParticipants(s).find(v=>v.id==='a').shares,1);
  assert.equal(visibleState(s,s.members[2]).cyclePlan,undefined);
@@ -35,7 +36,7 @@ test('next plan survives archival, keeps ledger and current commitments isolated
  assert.equal(s.cyclePlan.name,'Next');
  assert.throws(()=>act(s,'s','openCyclePlan',consent));
  assert.throws(()=>act(s,'p','createCycle',plan));
- s=act(s,'s','saveCyclePlan',{...plan,...consent,name:'Final'});
+ s=act(s,'p','saveCyclePlan',{...plan,...consent,name:'Final'});
  assert.throws(()=>act(s,'p','openCyclePlan',consent));
  s=act(s,'p','openCyclePlan',{confirm:true,planId:s.cyclePlan.id});
  assert.equal(s.cyclePlan,undefined);assert.equal(s.cycles[0].sessions[0].report.id,'report');
@@ -45,7 +46,7 @@ test('next plan survives archival, keeps ledger and current commitments isolated
 });
 test('plan rejects overlap, duplicate IDs, split cents, invalid groups and stale membership',()=>{
  const s=opened();
- assert.throws(()=>act(s,'s','saveCyclePlan',{...plan,name:'Later'}),/début/);
+ assert.throws(()=>act(s,'p','saveCyclePlan',{...plan,name:'Later'}),/début/);
  for(const participants of [[plan.participants[0],plan.participants[0]],[],[{memberId:'a',shares:2,groups:[1]}]]){
   assert.throws(()=>act(fixture(),'p','saveCyclePlan',{...plan,participants}));
  }
@@ -62,8 +63,8 @@ test('changing a draft resets approval, never overwrites a used session; confirm
  const used=structuredClone(s);activeCycle(used).sessions[0].notes='Minutes';
  assert.throws(()=>act(used,'p','editDraftCycle',correction));
  s=act(s,'p','editDraftCycle',correction);
- assert.throws(()=>act(s,'s','draw'));
- s=act(act(s,'p','acceptRules',{confirm:true}),'s','draw');
+ assert.throws(()=>act(s,'p','draw'));
+ s=act(s,'p','acceptRules',{confirm:true});assert.throws(()=>act(s,'s','draw'),/rôle/);s=act(s,'p','draw');
  assert.throws(()=>act(s,'p','editDraftCycle',correction));
  const c=activeCycle(s),round=c.sessions.find(x=>x.type==='ordinary');
  const dues=followUp(s,s.members[2],round.date);

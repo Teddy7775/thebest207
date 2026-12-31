@@ -54,3 +54,16 @@
 .sync-warning{padding:12px 16px;border:1px solid #edd49f;border-radius:12px;background:#fff6e4;color:#764306;margin-bottom:12px;justify-content:space-between;font-size:.93rem}
 .sync-contents{display:contents}
 @media(max-width:890px){.sync-button span{display:none}.decision-pair{grid-template-columns:minmax(0,1fr)}.cc .decision-tabs button{flex:1 1 144px;padding:10px 7px}}
+
+.access-block{display:grid;gap:12px;min-width:0}.access-block+.page-heading{margin-top:26px}.access-block .cc-row b{display:inline-flex;gap:8px;align-items:center}
+.access-line{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--cc-line)}.access-line>div{flex:1;min-width:190px}.access-line small{display:block;margin-top:5px;color:var(--cc-dim);line-height:1.5;font-size:.88rem}
+.access-duties{border:1px solid var(--cc-line);border-radius:10px;padding:12px 14px;display:grid;gap:10px;min-width:0}.access-duties legend{padding:0 6px;font-weight:600}.access-duties small{color:var(--cc-dim)}
+
+.governance{display:grid;gap:18px;min-width:0;--cc-line:#dbe7e1;--cc-dim:#566e65;--cc-faint:#f3f8f5;--cc-ink:#133a32}.governance .cc-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.governance h2{font-size:1.1rem}
+.governance .access-line small{overflow-wrap:anywhere}.governance .elected{color:#13684c;font-weight:650}.governance .section-title{display:flex;gap:9px;align-items:center;margin-top:8px}
+.governance details{border-radius:12px;background:var(--cc-faint);padding:14px}.governance summary{cursor:pointer;font-weight:600}.governance details[open]>summary{margin-bottom:14px}
+.governance .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;list-style:none;padding:0;margin:0}.governance .steps li{display:flex;gap:8px;align-items:flex-start;font-size:.92rem;line-height:1.4}.governance .steps svg{flex:none;color:#176951;margin-top:2px}
+.governance .button{justify-self:start;max-width:100%;height:auto;white-space:normal}.office{display:grid;gap:8px;padding:8px 0;border-top:1px solid #dbe7e1}.office:first-of-type{border:0}.office .chips{display:flex;flex-wrap:wrap;gap:7px}.office select{width:100%;min-height:43px;border:1px solid #c6d6d0;border-radius:9px;padding:9px;background:white;font-size:1rem}
+.council-list{max-height:320px;overflow:auto;margin:12px 0}
+@media(max-width:720px){.governance .page-heading>svg{display:none}}
+.vote-desk{display:grid;gap:14px;border-top:1px solid #dbe7e1;padding-top:14px}.ballot-code{font-family:ui-monospace,monospace;letter-spacing:.08em}.governance input[type=radio]{width:20px;height:20px;accent-color:#13684c;flex:none}.ballot .check-label{min-height:36px}

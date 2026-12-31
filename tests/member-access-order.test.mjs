@@ -7,7 +7,7 @@ import {emptyState,applyAction,cycleParticipants,visibleState} from '../lib/doma
 import {byTurn,turns,orderLocked,restoreCallOrder} from '../lib/beneficiary-order.ts';
 import {submitAdmission,decideAdmission,signedMember,nextCode} from '../lib/admissions.ts';
 
-const chair={id:'chair',userId:'chair-login',name:'Chair',email:'chair@example.test',active:true,role:'president',shares:1,groups:[1],memberCode:'TB237-00001'};
+const chair={id:'chair',userId:'chair-login',name:'Chair',email:'chair@example.test',active:true,role:'financial_secretary',shares:1,groups:[1],memberCode:'TB237-00001'};
 function base(){
  const s=emptyState();
  s.members=[chair,...['a','b','c'].map((id,i)=>({...chair,userId:undefined,id,name:id,email:'',role:'member',accessVerified:false,memberCode:'TB237-0000'+(i+2)}))];

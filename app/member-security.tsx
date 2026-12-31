@@ -1,19 +1,23 @@
 'use client';
+import {may,managers} from '@/lib/permissions';
+import {signOut} from '@/lib/sign-out';
 import React,{useEffect,useRef,useState} from 'react';
 import {ShieldCheck,ShieldAlert,LockKeyhole,ArrowRight} from 'lucide-react';
 import {canManageIdentity} from '@/lib/access-control';
+import {onCouncil} from '@/lib/interim';
 import type {Member,State} from '@/lib/domain';
 
 type Language={lang:'fr'|'en'};
 const local=(lang:string)=>(fr:string,en:string)=>lang==='fr'?fr:en;
 export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:State;actor:Member;busy:boolean;act:(a:string,p:any)=>Promise<boolean>;go:(page:string)=>void;initial:string}){
- const t=local(lang),list=s.members.filter(m=>m.active),president=actor.role==='president';
+ const t=local(lang),list=s.members.filter(m=>m.active),admin=may(actor,'admin');
  const [selected,pick]=useState(initial),[query,search]=useState(''),[status,filter]=useState('');
  const state=(m:Member)=>m.accessSuspended?'blocked':m.accountLinked?'linked':m.accessVerified&&m.email?'ready':'check';
  const names:Record<string,string>={linked:t('Comptes liés','Linked accounts'),ready:t('Adresses vérifiées','Verified addresses'),check:t('À vérifier','To verify'),blocked:t('Accès suspendus','Suspended')};
  const shown=list.filter(m=>(!status||state(m)===status)&&(m.name+' '+m.memberCode).toLowerCase().includes(query.trim().toLowerCase()));
  const m=shown.find(x=>x.id===selected);
- const canEdit=m&&canManageIdentity(actor,m);
+ const shielded=(x:Member)=>managers.includes(x.role)||onCouncil(s,x);
+ const canEdit=m&&canManageIdentity(actor,m,may(actor,'members'));
  const recent=s.audit.filter(a=>['secureAccount','admissionDecision','updateMember','decideAdminAccess','verifyIdentity'].includes(a.action)).slice(-8).reverse();
  function decision(target:Member,operation:'verify'|'suspend'|'restore',label:string){
   return <details key={target.id+operation}><summary>{label}</summary>
@@ -36,10 +40,11 @@ export function SecurityDesk({s,actor,act,busy,go,lang,initial}:Language&{s:Stat
   <label className="form-field">{t('Membre','Member')} ({shown.length})<select value={m?.id||''} onChange={e=>pick(e.target.value)}><option value="">{t('Sélectionner','Select')}</option>{shown.map(x=><option key={x.id} value={x.id}>{x.name} · {x.memberCode}</option>)}</select></label></div>
   {m&&<div key={m.id} className="security-record"><b>{m.name} · {m.memberCode}</b><p>{names[state(m)]} · {m.email||t('Courriel non renseigné','No email registered')}</p>
    {canEdit&&!m.accountLinked&&!m.accessSuspended&&decision(m,'verify',t('Vérifier le courriel','Verify email'))}
-   {president&&canEdit&&decision(m,m.accessSuspended?'restore':'suspend',m.accessSuspended?t('Rétablir l’accès','Restore access'):t('Suspendre l’accès','Suspend access'))}
+   {admin&&canEdit&&!shielded(m)&&decision(m,m.accessSuspended?'restore':'suspend',m.accessSuspended?t('Rétablir l’accès','Restore access'):t('Suspendre l’accès','Suspend access'))}
+   {admin&&shielded(m)&&m.id!==actor.id&&<p>{t('Le blocage d’un gestionnaire ou d’un fondateur se demande dans « Blocage d’urgence » : trois signatures.','Blocking a manager or a founder is requested under “Emergency block”: three signatures.')}</p>}
    {!canEdit&&<p>{t('Compte protégé ou hors de votre habilitation.','Protected account or outside your permissions.')}</p>}
   </div>}
-  {president&&!!recent.length&&<details><summary>{t('Derniers contrôles d’accès','Recent access checks')}</summary>{recent.map(a=>{
+  {managers.includes(actor.role)&&!!recent.length&&<details><summary>{t('Derniers contrôles d’accès','Recent access checks')}</summary>{recent.map(a=>{
    let info:any={};try{info=JSON.parse(a.detail);}catch{}
    const action=({verify:t('Courriel vérifié','Email verified'),suspend:t('Suspension','Suspension'),restore:t('Rétablissement','Access restored'),admissionDecision:t('Inscription','Registration'),verifyIdentity:t('Identité','Identity'),updateMember:t('Habilitations','Permissions'),decideAdminAccess:t('Mandat','Appointment')} as Record<string,string>)[info.operation||a.action];
    return <p key={a.id}>{a.at.slice(0,10)} · {action} · {s.members.find(x=>x.id===info.id||x.id===info.memberId)?.memberCode||a.id.slice(0,8)} · {s.members.find(x=>x.id===a.actor)?.name}</p>;
@@ -82,7 +87,7 @@ export function usePrivacyScreen(enabled:boolean,lang:string){
   const text=document.createElement('p');text.textContent=t('THEBEST237 · Sur un appareil partagé, déconnectez-vous avant de partir.','THEBEST237 · Sign out before leaving a shared device.');
   const resume=document.createElement('button');resume.className='button primary';resume.textContent=t('Réafficher mon espace','Show my workspace');
   resume.onclick=()=>hide(false);
-  const exit=document.createElement('a');exit.href='/signout-with-chatgpt?return_to=/';exit.target='_top';exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
+  const exit=document.createElement('button');exit.onclick=()=>signOut();exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
   for(const el of [title,text,resume,exit])curtain.appendChild(el);document.body.appendChild(curtain);
   curtain.oncancel=e=>e.preventDefault();curtain.showModal();
   return ()=>{curtain.close();curtain.remove();};

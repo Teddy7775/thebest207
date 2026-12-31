@@ -15,7 +15,7 @@ La feuille distingue séance active et simulation, avec saisie des cotisations e
 
 ## Version 20 · Journal des opérations et clôture
 
-Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer le schéma SQL 0001 après le schéma initial avant utilisation.
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Les tables sont créées automatiquement au premier accès à la base.
 
 ## Version 19 · Report de séance
 
@@ -43,21 +43,52 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 15 · Accès et confidentialité
 
-**Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
+**Première installation sur base vide :** ne communiquer l’adresse qu’après l’initialisation. Après connexion, le propriétaire relève son propre identifiant de compte affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer l’administration. Une base déjà initialisée ne nécessite pas ce réglage.
 
-1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
-2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
+À l’initialisation, le propriétaire devient **secrétaire financier**. Il désigne ensuite la présidente (Centre de commande → Décisions du bureau → Habilitations). La personne désignée se connecte avec l’adresse indiquée et accepte ; cette désignation ne sert qu’une fois. Un espace ouvert auparavant par une présidence seule propose à ce compte unique de prendre la fonction de secrétaire financier.
+
+### Qui peut modifier quoi
+
+Les droits sont calculés par le serveur dans `lib/permissions.ts` ; les écrans reçoivent la liste et ne la déduisent pas de la fonction.
+
+| Fonction | Lecture | Modification |
+| --- | --- | --- |
+| Secrétaire financier | Tout | Tout, sauf autoriser une sortie d’argent |
+| Présidente | Tout | Rien ; autorise ou refuse les sorties d’argent |
+| Directeur des projets | Tout | Money Market (prêts, remboursements, GOLD) ; autorise ou refuse les sorties d’argent |
+| Trésorerie, secrétariat, censeur, contrôle des comptes | Selon la fonction | Rien, sauf accès temporaire |
+| Membre | Son dossier | Ses propres demandes |
+
+- **Sortie d’argent** (attribution, aide, retrait, dépense) : préparée par le secrétaire financier avec date et mode de versement, puis autorisée par la présidente **ou** le directeur, jamais par la personne qui l’a préparée ou qui la reçoit. Un prêt est accordé par le secrétaire financier ou le directeur, jamais par celui qui l’a préparé ou qui emprunte.
+- **Accès temporaire** : le secrétaire financier confie un ou plusieurs domaines jusqu’à une heure précise (31 jours au plus), avec un motif. L’accès s’arrête seul, peut être retiré ou rendu, et tombe si l’un des deux comptes est bloqué. Il n’ouvre jamais des données que la fonction ne consulte pas. Les habilitations, la politique de crédit, la clôture d’un cycle et l’annulation d’une sanction ne se délèguent pas.
+- **Comité directeur** : les pères fondateurs du groupe, et non des responsables nommés. Le secrétaire financier saisit la liste, la présidente la confirme. Un fondateur peut être simple membre ; il ne voit alors que son dossier, les noms et les demandes à signer. Si son adresse change, la présidente confirme de nouveau la liste.
+- **Blocage d’urgence** : trois signatures de trois comptes, la présidente, le directeur et un membre du comité directeur. Si la présidente ou le directeur est visé, le secrétaire financier signe à sa place. La demande expire après 72 heures, gèle les fonctions et n’est pas montrée à la personne visée. Le rétablissement exige aussi trois signatures. Un fondateur ne peut pas être suspendu autrement.
+
+### Intérim, élections et passation
+
+- **Intérim confié** : le secrétaire financier confie toute sa fonction à la présidente, à un responsable ou à un fondateur, entre deux dates (92 jours au plus). Il peut y mettre fin. L’intérim tombe si son compte est bloqué.
+- **Intérim par signatures** : s’il est indisponible, cinq personnes signent en 72 heures : la présidente, le directeur et trois autres fondateurs. La personne choisie ne signe pas et n’est ni la présidente ni le directeur. Le secrétaire financier absent garde la lecture mais ne modifie plus rien. L’intérim dure jusqu’à la passation avec son successeur élu ; la date prévue du vote est rappelée, sans arrêt automatique.
+- L’intérimaire a tous les droits du secrétaire financier, sauf changer les fonctions, prêter un accès ou modifier la liste des fondateurs. Il n’autorise jamais une sortie d’argent qu’il a préparée.
+- **Élections** (page « Élections et passation ») : on vote sur papier en assemblée, dans l’application, ou les deux à la fois. Une seule liste de votants sert aux deux : une personne qui a voté dans l’application ne peut plus être émargée, et l’inverse. La liste et les candidats sont figés à l’ouverture, pour 31 jours au plus.
+- **Secret du vote** : l’application garde qui a voté, et séparément des bulletins sans nom ni heure. Personne ne les voit avant la saisie des bulletins papier, même par export. Chaque votant reçoit un code pour retrouver son bulletin après certification ; en dessous de cinq votes, les bulletins ne sont pas publiés aux membres. Limite : une personne ayant accès à la base de données de l’hébergement pourrait comparer des copies successives et relier un vote à un nom.
+- **Dépouillement** : le secrétaire financier saisit les bulletins papier et le procès-verbal ; les voix de l’application s’ajoutent. La personne arrivée en tête est retenue ; une égalité impose un nouveau tour. Une fois le vote ouvert, seule une personne non candidate parmi la présidente, le directeur et les fondateurs peut le clore avant l’heure ou l’annuler. Le règlement enregistré dans l’application ne fixe ni quorum, ni majorité, ni durée de mandat : ils ne sont pas contrôlés.
+- **Certification** : deux personnes parmi la présidente, le directeur et les fondateurs, non candidates et différentes de celle qui a saisi les résultats. Les membres ne voient les voix qu’ensuite.
+- **Passation** : la fonction change quand le sortant et l’entrant ont signé. Si le sortant ne signe pas, deux personnes le constatent. Les soldes sont conservés à cette date. Les trois fonctions de gestionnaire, une fois occupées, ne changent que par cette voie.
+- Hors application : transmettre aussi les accès bancaires, la boîte e-mail et l’hébergement.
+
+1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, le secrétaire financier (ou la personne à qui il a confié les dossiers) choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. Seul le secrétaire financier vérifie les autres responsables.
+2. Remettre à la personne concernée son identifiant en privé. Elle ouvre /inscription et se connecte avec le code reçu à son adresse e-mail vérifiée. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
-5. **Incident** : la présidence peut suspendre l’accès en ligne, puis le rétablir après vérification. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
-6. Les sauvegardes intégrales et les feuilles brutes sont réservées à la présidence. Les responsables financiers habilités disposent du journal CSV. Tout export téléchargé doit être protégé séparément.
+5. **Incident** : le secrétaire financier peut suspendre l’accès d’un membre ou d’un responsable du comité, puis le rétablir. Pour l’un des trois gestionnaires, utiliser le blocage d’urgence. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
+6. Les sauvegardes intégrales et les feuilles brutes sont réservées aux trois gestionnaires. Les responsables financiers habilités disposent du journal CSV. Tout export téléchargé doit être protégé séparément.
 
 ## Version 14
 
 Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, les habilitations et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
 
 - Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
-- Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
+- Sur un cycle importé verrouillé, le secrétaire financier peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
 - Les pages ouvertes et visibles vérifient la version commune toutes les 20 secondes, au retour au premier plan et au rétablissement de la connexion. Les onglets envoient un signal sans données personnelles. Une saisie en attente peut différer la mise à jour : copier le brouillon avant de recharger. Un changement de rôle ou de compte réinitialise la vue. La démonstration reste isolée.
 
 ## Version 13
@@ -65,32 +96,29 @@ Le bloc **Décisions du bureau** centralise les changements de durée, les permu
 Le centre de commande est la page d’accueil du bureau. Il regroupe le calendrier, les tâches, le suivi des engagements et les contrôles de clôture. Les membres conservent leur portail individuel.
 
 1. Préparer le cycle suivant, vérifier les participants, les parts et les groupes. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
-2. Clôturer les séances et rapprocher les opérations du cycle précédent. La présidence peut alors archiver ce cycle.
-3. La présidence ouvre la dernière préparation enregistrée et approuve les règles. Toute correction du cycle provisoire impose une nouvelle validation.
+2. Clôturer les séances et rapprocher les opérations du cycle précédent. Le secrétaire financier peut alors archiver ce cycle.
+3. Le secrétaire financier ouvre la dernière préparation enregistrée et enregistre les règles votées. Toute correction du cycle provisoire impose une nouvelle validation.
 4. Effectuer le tirage à partir de l’AGE d’ouverture. Les pages lisent le même registre et la même grille de montants. Les simulations et les prévisions ne créent pas de recettes.
 
 ## Version 12
 
-- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
+- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. Le secrétaire financier vérifie et valide la demande. Le code membre seul ne donne aucun accès.
 - L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
 - La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la clôture de la troisième tontine ordinaire, au plus tard à la limite des deux premiers mois. Les AGE ne comptent pas.
 - Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
 
 ## Démarrage local
 
-Utiliser Node.js 24, pnpm 11.25.0 et un terminal dans le dossier contenant package.json.
-Pour une nouvelle installation, exécuter :
+Utiliser Node.js 22.13 ou plus récent, pnpm 11.25.0 et une base MySQL 8 ou MariaDB 10.6+ vide.
+Copier .env.example vers .env.local, renseigner la base et AUTH_SECRET, puis exécuter :
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique les migrations 0000 et 0001 à une base D1 locale vierge ;
-ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
-http://localhost:5173. Choisir la démonstration ou se connecter localement avec
-l’identité de développement simulée. La première initialisation crée la présidence.
+Ouvrir http://localhost:3000. Les tables sont créées au premier accès. Sans boîte SMTP
+configurée, et uniquement en développement, le code de connexion s’affiche dans le terminal.
 Utiliser uniquement des données fictives dans cet environnement.
 
 ```sh
@@ -100,7 +128,9 @@ pnpm run build
 ```
 
 Les tests du domaine utilisent le support TypeScript de Node, sans appels aux
-prestataires de paiement. Les tests d’import reconstruisent deux classeurs fictifs,
+prestataires de paiement. Les tests de base de données et de connexion s’exécutent si TEST_DB_NAME
+(terminé par _test), TEST_DB_USER, TEST_DB_PASSWORD et TEST_DB_PORT désignent une base jetable ;
+ses tables sont vidées. Sans ces variables, ils sont ignorés. Les tests d’import reconstruisent deux classeurs fictifs,
 y compris des anomalies volontaires, indépendamment des données privées.
 
 ## Repères dans le projet
@@ -113,7 +143,8 @@ y compris des anomalies volontaires, indépendamment des données privées.
 | lib/credit.ts, lib/gold*.ts | Capacité, validation, prêts, intérêts et rapprochement GOLD |
 | lib/sources/ | Import, reprise, contrôles et corrections traçables |
 | lib/payments/ | Stripe, PayPal, rapprochement et reçus |
-| db/, drizzle/ | Schéma et migrations D1 ; pièces et archives dans R2 |
+| lib/store.ts | Schéma MySQL et enregistrement transactionnel (journal, archives, état) |
+| lib/auth.ts, app/connexion/ | Codes de connexion par e-mail et sessions |
 | tests/ | Tests automatisés et exemples synthétiques |
 
 Une part par défaut représente 1 000 USD à chacune des 20 séances ordinaires.
@@ -142,8 +173,8 @@ le traitement distinct des anciens prêts.
    décrit la structure historique étudiée ; ce n’est pas un audit des écritures en direct.
 
 L’archive des sources est distincte des opérations enregistrées ensuite dans l’application.
-Pour conserver celles-ci, prévoir séparément une sauvegarde protégée de la base D1,
-des objets R2 et des paramètres. L’export du journal (GET /api/export) n’est
+Pour conserver celles-ci, prévoir séparément une sauvegarde protégée de la base MySQL
+et des paramètres. L’export du journal (GET /api/export) n’est
 pas un fichier source-manifest.json. Ne pas remplacer la base existante.
 
 Le script Python scripts/analyze-sources.py correspond à l’analyse spécifique des deux
@@ -153,19 +184,28 @@ Il n’est pas requis pour exécuter l’application ni pour réutiliser l’exp
 
 ## Hébergement et services
 
-La cible d’origine est un Worker Vinext/React avec D1 (DB), R2 (BUCKET) et
-authentification fournie par Sites. Le manifeste .openai/hosting.json ne contient
-aucun identifiant du site de production. Attribuer à une nouvelle instance son propre
-identifiant et ses propres ressources. GitHub Pages ne peut pas exécuter ces routes serveur.
+L’application est un serveur Next.js standard avec une base MySQL/MariaDB, prévu pour
+l’hébergement Node.js de Hostinger : `pnpm run build` puis `pnpm run start`.
+Elle ne peut pas être publiée comme site statique.
 
-Pour un autre hébergeur, adapter app/chatgpt-auth.ts à une identité vérifiée côté serveur.
-Les en-têtes d’identité de Sites ne doivent provenir que d’une passerelle de confiance
-qui supprime les valeurs reçues du client. Réserver la première connexion à la présidence.
-Le serveur local et son authentification simulée ne doivent pas être exposés sur Internet.
+**Connexion.** Un code à 8 chiffres, valable 10 minutes et 5 essais, est envoyé par e-mail.
+La session dure 7 jours. Seules des empreintes des codes et des sessions sont conservées.
+Limites : 8 codes par heure et par adresse, 200 au total. L’identité ne provient jamais
+d’un en-tête de la requête. La sécurité d’un compte dépend donc de celle de sa boîte e-mail.
+
+**Réglages obligatoires en production :** APP_ORIGIN (adresse publique exacte), AUTH_SECRET
+(au moins 32 caractères aléatoires), la base (DB_*) et une boîte d’envoi (SMTP_*, EMAIL_FROM).
+
+**Tâche planifiée.** Appeler POST /api/dispatch avec `Authorization: Bearer CRON_SECRET`
+pour publier les messages programmés et envoyer les reçus en attente.
+
+**Reprise depuis l’ancienne version.** Les identifiants de compte changent avec le mode de
+connexion : aucune base D1 existante ne doit être copiée telle quelle. Prévoir une reprise
+contrôlée des données et un nouveau rattachement de chaque membre.
 
 Configurer les secrets dans l’environnement sécurisé de l’hébergeur (voir .env.example).
 Les courriels, les paiements réels et les notifications des prestataires nécessitent
 une configuration distincte, des autorisations et des tests des webhooks signés.
-Les fichiers de licence des composants tiers sont conservés dans build/ et vendor/.
+Les fichiers de licence des composants tiers sont conservés dans vendor/.
 
 **THEBEST237    Together We thrive**
