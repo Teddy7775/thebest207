@@ -1,16 +1,19 @@
 import {check,text,uid,type Member,type Role,type State} from './domain.ts';
+import {currentInterim} from './interim.ts';
 
 // The single place that decides who may change what. Reading is broader than changing:
 // the three managers read everything, but only the financial secretary holds every duty.
 export const duties=['treasury','meetings','sanctions','members','cycles','market','messages'] as const;
 export type Duty=typeof duties[number];
-// `admin` is never delegated. `countersign` accepts or refuses an outflow someone else prepared.
-export type Right=Duty|'admin'|'countersign';
+// `admin` is lent only with the whole office, during a stand-in. `mandates` (roles, temporary access,
+// stand-in, steering committee list) is never lent. `countersign` accepts or refuses an outflow
+// someone else prepared.
+export type Right=Duty|'admin'|'mandates'|'countersign';
 export type Grant={id:string;memberId:string;duties:Duty[];from:string;until:string;reason:string;by:string;at:string;revokedAt?:string;revokedBy?:string};
 export const GRANT_MAX_DAYS=31;
 
 const standing:Partial<Record<Role,readonly Right[]>>={
- financial_secretary:[...duties,'admin'],
+ financial_secretary:[...duties,'admin','mandates'],
  investment_director:['market','countersign'],
  president:['countersign']
 };
@@ -18,10 +21,10 @@ export const managers:readonly string[]=['president','financial_secretary','inve
 export const financeReaders:readonly string[]=[...managers,'treasurer','auditor'];
 export const registrars:readonly string[]=[...managers,'secretary'];
 export const planReaders:readonly string[]=[...managers,'treasurer','secretary'];
-export const committee:readonly string[]=['treasurer','secretary','censor','auditor'];
+export const officers:readonly string[]=['treasurer','secretary','censor','auditor'];
 // A temporary duty must never open data the person could not already read.
 export const eligible:Record<Duty,readonly string[]>={
- treasury:financeReaders,market:financeReaders,meetings:[...managers,...committee],
+ treasury:financeReaders,market:financeReaders,meetings:[...managers,...officers],
  sanctions:[...financeReaders,'censor'],members:registrars,cycles:planReaders,messages:registrars
 };
 export const dutyNames:Record<Duty,[string,string]>={
@@ -41,7 +44,10 @@ export function grantActive(s:State,g:Grant,now:string){
 export function rights(s:State,actor:Member,now=new Date().toISOString()):Right[]{
  const m=s.members.find(m=>m.id===actor.id);
  if(!working(m))return [];
- const list=new Set<Right>(standing[m!.role]||[]);
+ const interim=currentInterim(s,now);
+ // While five signatures have entrusted the office to someone else, its holder only reads.
+ const list=new Set<Right>(m!.role==='financial_secretary'&&interim?.origin==='college'?[]:standing[m!.role]||[]);
+ if(interim?.memberId===m!.id)for(const r of [...duties,'admin'] as const)list.add(r);
  for(const g of s.grants||[])if(g.memberId===m!.id&&grantActive(s,g,now))for(const d of g.duties)if(eligible[d]?.includes(m!.role))list.add(d);
  return [...list];
 }
@@ -54,7 +60,8 @@ export function allow(s:State,actor:Member,wanted:Right|Right[],now?:string){
 }
 // The next instant at which this person's temporary duties change, so the screen can refresh.
 export function rightsChangeAt(s:State,actor:Member,now=new Date().toISOString()){
- return (s.grants||[]).filter(g=>g.memberId===actor.id&&!g.revokedAt).flatMap(g=>[g.from,g.until]).filter(t=>t>now).sort()[0];
+ return [...(s.grants||[]).filter(g=>g.memberId===actor.id&&!g.revokedAt),...(s.interims||[]).filter(i=>i.memberId===actor.id&&i.status==='active')]
+  .flatMap(g=>[g.from,g.until]).filter((t):t is string=>!!t&&t>now).sort()[0];
 }
 // Screens receive the rights computed by the server and never deduce them from the role.
 export const may=(actor:{role?:string;can?:readonly string[]}|null|undefined,...wanted:Right[])=>wanted.some(r=>!!actor?.can?.includes(r));
@@ -64,7 +71,7 @@ function instant(v:unknown){
  return new Date(v as string).toISOString();
 }
 export function grantAccess(s:State,actor:Member,p:{memberId?:string;duties?:unknown;from?:string;until?:string;reason?:string;confirm?:boolean},now:string){
- allow(s,actor,'admin',now);
+ allow(s,actor,'mandates',now);
  const m=s.members.find(m=>m.id===p.memberId);
  check(m&&working(m)&&m.id!==actor.id&&m.role!=='member','Choisissez un autre responsable actif.','Choose another active officer.');
  check(Array.isArray(p.duties)&&p.duties.length>0&&new Set(p.duties).size===p.duties.length&&p.duties.every(d=>duties.includes(d)),'Choisissez au moins un domaine.','Choose at least one area.');
@@ -81,6 +88,6 @@ export function revokeAccess(s:State,actor:Member,p:{id?:string},now:string){
  const g=s.grants?.find(g=>g.id===p.id);
  check(g&&!g.revokedAt&&g.until>now,'Accès déjà terminé.','Access already ended.');
  // The holder may always give a duty back early.
- if(g.memberId!==actor.id)allow(s,actor,'admin',now);
+ if(g.memberId!==actor.id)allow(s,actor,'mandates',now);
  g.revokedAt=now;g.revokedBy=actor.id;
 }

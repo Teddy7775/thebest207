@@ -1,8 +1,9 @@
 'use client';
 import {may,financeReaders,planReaders,registrars} from '@/lib/permissions';
-import {openBlocks,seatOf} from '@/lib/emergency';
+import {pendingSignatures} from '@/lib/elections';
+import {currentInterim,person} from '@/lib/interim';
 import React,{useMemo,useState} from 'react';
-import {ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search} from 'lucide-react';
+import {ArrowRight,ArrowUpRight,CalendarDays,Check,ChevronRight,ClipboardCheck,Clock,Coins,FolderArchive,Landmark,LockKeyhole,MessagesSquare,RefreshCw,Settings,ShieldCheck,Users,Wallet,Plus,BookOpen,HeartHandshake,ListOrdered,FileSearch,CheckCircle2,AlertCircle,LayoutDashboard,UserPlus,FileText,ReceiptText,Search,Vote} from 'lucide-react';
 import {activeCycle,cycleParticipants,closingChecks,editableCycle,type State,type Member,monthAdd,type Cycle} from '@/lib/domain';
 import {orderLocked,turns} from '@/lib/beneficiary-order';
 import {goldHolding} from '@/lib/gold-operations';
@@ -32,7 +33,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
   ['dashboard',LayoutDashboard,true],['members',Users,manage||read],['admissions',UserPlus,registrar],
   ['calendar',CalendarDays,true],['sessions',ClipboardCheck,true],['followup',Clock,read],['payments',ReceiptText,read],
   ['market',Coins,read],['gold',Landmark,read],['loans',Coins,read],['credit',FileSearch,read],['cash',Wallet,read],['social',HeartHandshake,read],
-  ['messages',MessagesSquare,true],['archives',FolderArchive,read],['sources',BookOpen,read&&!!s.sourceVersion],
+  ['messages',MessagesSquare,true],['elections',Vote,true],['archives',FolderArchive,read],['sources',BookOpen,read&&!!s.sourceVersion],
   ['admin',ShieldCheck,true],['settings',Settings,manage||read],['portal',LockKeyhole,true],['profile',FileText,true]
  ] as const;
  const queue:{name:string;value:string;link:()=>void;urgent:boolean}[]=[];
@@ -50,9 +51,16 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
   add(t('Avoirs GOLD à vérifier','GOLD holdings to verify'),counts.gold,()=>go('market'));
   add(t('Soldes importés à vérifier','Imported balances to verify'),counts.unknown.length,()=>go('followup'));
  }
- for(const b of openBlocks(s))if(seatOf(s,s.members.find(m=>m.id===actor.id)||actor,b.targetId)&&!b.signatures.some(v=>v.memberId===actor.id))add(t('Signature attendue : blocage d’urgence','Signature needed: emergency block'),1,()=>go('command:emergency'),true);
+ const duty=pendingSignatures(s,person(s,actor.id)||actor),overdue=currentInterim(s);
+ add(t('Signature attendue : blocage d’urgence','Signature needed: emergency block'),duty.blocks,()=>go('command:emergency'),true);
+ add(t('Signature attendue : intérim du secrétaire financier','Signature needed: acting financial secretary'),duty.interims,()=>go('command:interim'),true);
+ add(t('Comité directeur à confirmer','Steering committee to confirm'),duty.council,()=>go('command:council'),true);
+ add(t('Résultats d’élection à certifier','Election results to certify'),duty.results,()=>go('elections'),true);
+ add(t('Passation de pouvoir à signer','Handover to sign'),duty.handovers,()=>go('elections'),true);
+ if(overdue?.origin==='college'&&overdue.voteBy!<day&&may(actor,'admin','countersign'))add(t('Élection du secrétaire financier en retard','Financial secretary election overdue'),1,()=>go('elections'),true);
+ if(may(actor,'mandates')&&!s.council?.current&&!s.council?.proposed)add(t('Comité directeur à saisir','Steering committee to enter'),1,()=>go('command:council'));
  if(registrar)add(t('Inscriptions en attente','Registration requests'),(s.admissions||[]).filter(r=>r.status==='pending').length,()=>go('admissions'));
- if(admin)add(t('Demandes d’accès au bureau','Officer access requests'),(s.adminAccessRequests||[]).filter(r=>r.status==='pending').length,()=>go('admin'));
+ if(may(actor,'mandates'))add(t('Demandes d’accès au bureau','Officer access requests'),(s.adminAccessRequests||[]).filter(r=>r.status==='pending').length,()=>go('admin'));
  const status=!c?t('À ouvrir','Not opened'):c.status==='active'?t('En cours','Active'):c.takeover?t('Reprise à valider','Import pending'):c.rulesAccepted?t('Prêt pour le tirage','Ready for draw'):t('En préparation','Draft');
  const sign=()=>confirm(t('Approuver les règles','Approve rules'),'acceptRules',{confirm:true},t('Confirmez les engagements, le calendrier, les 3 AGE et la répartition des intérêts après décision de l’assemblée.','Confirm commitments, calendar, 3 assemblies and interest split following assembly approval.'));
  const draw=()=>confirm(t('Tirage de l’AGE d’ouverture','Opening assembly draw'),'draw',{},t('Le tirage est unique. Vérifiez les parts et les groupes. Les permutations seront bloquées dès la clôture de la 3e tontine et au plus tard après deux mois.','One draw only. Check shares and groups. Swaps lock when meeting three closes or after two months, whichever comes first.'));

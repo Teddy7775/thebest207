@@ -1,6 +1,8 @@
 import type {Member,State} from './domain.ts';
 import {financeReaders,managers,registrars} from './permissions.ts';
 import {hideOpenBlocks} from './emergency.ts';
+import {hideElectionDetails} from './elections.ts';
+import {onCouncil,signatory} from './interim.ts';
 import type {Payment} from './payments/model.ts';
 
 export function linkedAccount(s:State,userId:string){
@@ -28,10 +30,21 @@ export function paymentView(p:Payment,actor:Member):Payment{
   reviewedBy:reviewedBy?{[actor.id]:reviewedBy[actor.id]}:undefined,
   receipt:receipt?{subject:receipt.subject,text:receipt.text,status:receipt.status,attempts:receipt.attempts}:undefined};
 }
+// Founders may be ordinary members: they receive names and offices, enough to sign, and nothing else.
+function hideMandates(s:State,actor:Member){
+ const signs=signatory(s,actor),current=s.council?.current;
+ hideElectionDetails(s,actor);
+ if(signs)s.directory=s.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,role:m.role,active:true,accessSuspended:!!m.accessSuspended,accountLinked:!!m.userId}) as Member);
+ else s.interims=(s.interims||[]).filter(i=>i.status==='active').map(i=>({...i,reason:i.memberId===actor.id?i.reason:'',signatures:[]}));
+ if(s.council)s.council={
+  current:current&&{...current,members:current.members.filter(v=>{const m=s.members.find(m=>m.id===v.id);return !!m&&onCouncil(s,m);}).map(v=>({id:v.id}))},
+  proposed:managers.includes(actor.role)&&s.council.proposed?{...s.council.proposed,members:s.council.proposed.members.map(v=>({id:v.id}))}:undefined};
+}
 // Apply before any role-specific early return, including the current-cycle sandbox.
 export function stripPrivateFields(s:State,actor:Member){
  const registrar=registrars.includes(actor.role);
  hideOpenBlocks(s,actor); // Reads audit details, so it comes before they are removed.
+ hideMandates(s,actor);
  if(!managers.includes(actor.role))s.grants=(s.grants||[]).filter(g=>g.memberId===actor.id);
  s.members=s.members.map(m=>directoryEntry(m,actor));
  s.admissions=registrar?(s.admissions||[]).filter(a=>a.status==='pending').map(a=>({

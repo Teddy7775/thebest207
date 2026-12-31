@@ -3,12 +3,13 @@ import {acceptPresidency,invitedAsPresident} from '@/lib/presidency';
 import {authenticated,readState,json,fail,body,saveState} from '@/lib/server';
 import {check} from '@/lib/domain';
 import {can,registrars} from '@/lib/permissions';
+import {viewer} from '@/lib/interim';
 import {canManageIdentity} from '@/lib/access-control';
 export const dynamic='force-dynamic';
 export async function GET(){try{
  const u=await authenticated(),data=await readState();
  check(data,'La communauté n’est pas encore ouverte.','The community is not open yet.',409);
- const {state,version}=data,actor=signedMember(state,u),office=!!actor&&registrars.includes(actor.role),decides=!!actor&&can(state,actor,'members');
+ const {state,version}=data,signed=signedMember(state,u),actor=signed&&viewer(state,signed),office=!!actor&&registrars.includes(actor.role),decides=!!actor&&can(state,actor,'members');
  if(!actor&&state.members.some(m=>m.userId===u.userId))return json({blocked:true,requests:[]});
  const requests=(state.admissions||[]).filter(r=>office||r.userId===u.userId).map(r=>{
   const summary={memberCode:r.memberCode,status:r.status,existingCode:r.existingCode,at:r.at};
@@ -36,7 +37,7 @@ export async function POST(req:Request){try{
   const actor=signedMember(state,u);
   check(actor,'Accès bureau requis.','Committee access required.',403);
   check(p.version===version,'Actualisez et vérifiez à nouveau le dossier.','Refresh and review this record again.',409);
-  await saveState(decideAdmission(state,actor,p),version);
+  await saveState(decideAdmission(state,viewer(state,actor),p),version);
  }
  return json({ok:true});
 }catch(e){return fail(e);}}

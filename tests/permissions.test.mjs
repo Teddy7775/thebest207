@@ -9,12 +9,13 @@ import {settlePayment} from '../lib/payments/ledger.ts';
 import {correctSource} from '../lib/sources/corrections.ts';
 
 const now='2026-07-20T15:00:00Z',later=h=>new Date(Date.parse(now)+h*36e5).toISOString();
-const roles={pres:'president',fs:'financial_secretary',dir:'investment_director',tre:'treasurer',sec:'secretary',cen:'censor',aud:'auditor',mem:'member',mem2:'member'};
+const roles={pres:'president',fs:'financial_secretary',dir:'investment_director',tre:'treasurer',sec:'secretary',cen:'censor',aud:'auditor',mem:'member',mem2:'member',f1:'member',f2:'member',f3:'member',f4:'member'};
 function base(){
  const s=emptyState();
- s.members=Object.entries(roles).map(([id,role],i)=>({id,role,name:id,email:id+'@example.test',userId:'login-'+id,memberCode:'TB237-0000'+(i+1),active:true,docs:true,consent:true,accessVerified:true,shares:1,groups:[1],completedCycles:2,joined:'2024-01-01'}));
+ s.members=Object.entries(roles).map(([id,role],i)=>({id,role,name:id,email:id+'@example.test',userId:'login-'+id,memberCode:'TB237-'+String(i+1).padStart(5,'0'),active:true,docs:true,consent:true,accessVerified:true,shares:1,groups:[1],completedCycles:2,joined:'2024-01-01'}));
  s.cycles=[{id:'c',name:'Cycle',start:'2026-07-04',end:'2027-05-01',status:'active',drawn:true,rulesAccepted:true,amount:100000,participants:s.members.map(m=>({memberId:m.id,shares:1,groups:[1]})),
   sessions:[{id:'x',date:'2026-07-18',type:'ordinary',status:'planned',notes:'',attendance:{},beneficiaries:[{memberId:'mem',weight:1,ticket:'t'}]},{id:'age',date:'2026-09-19',type:'age',status:'planned',notes:'',attendance:{},beneficiaries:[]}]}];
+ s.council={current:{members:['f1','f2','f3','f4'].map(id=>({id,email:id+'@example.test'})),reference:'Statuts',at:now,by:'pres'}};
  s.settings.distributionAccepted=true;s.members[7].sourceKey='src-mem';
  s.entries=[{id:'cash',account:'association',kind:'operating',amount:500000,cycleId:'c',date:'2026-07-18',at:now,actor:'fs'}];
  return s;
@@ -36,7 +37,7 @@ const samples={
  meetingDecision:{sessionId:'x',text:'Prepare the project',ownerId:'mem',due:'2026-11-01',status:'open'},
  requestLoan:{memberId:'mem2',amount:1000,security:'Documents'},setCreditPolicy:{goldPercent:80,tontinePercent:50,validDays:30,cashReserve:0,reference:'Adopted policy',confirm:true}
 };
-const personal=['requestAdminAccess','acknowledgePayment','requestRenewal','cancelRenewal','readNotice','loanIntention','requestBlock','signBlock','withdrawBlock'];
+const personal=['requestAdminAccess','acknowledgePayment','requestRenewal','cancelRenewal','readNotice','loanIntention','requestBlock','signBlock','withdrawBlock','requestInterim','signInterim','withdrawInterim','endInterim','decideCouncil','certifyElection','rejectResults','signHandover'];
 
 test('No action changes community data for the president, the committee or a member; the financial secretary holds every duty',()=>{
  assert.ok(actions.length>45,'actions found: '+actions.length);
@@ -47,7 +48,7 @@ test('No action changes community data for the president, the committee or a mem
  }
  for(const action of ['addMember','updateMember','secureAccount','receipt','attendance','notes','meetingBatch','fine','message','grantAccess','meetingDecision'])
   assert.notDeepEqual(act(base(),'fs',action,samples[action]),base(),action);
- assert.deepEqual(rights(base(),base().members[1]).slice().sort(),[...duties,'admin'].sort());
+ assert.deepEqual(rights(base(),base().members[1]).slice().sort(),[...duties,'admin','mandates'].sort());
  assert.deepEqual(rights(base(),base().members[0]),['countersign']);
  for(const i of [3,4,5,6,7])assert.deepEqual(rights(base(),base().members[i]),[]);
 });
@@ -106,7 +107,7 @@ test('Temporary access starts, ends and is withdrawn on time, for the chosen dut
  assert.equal(s.audit.at(-1).action,'grantAccess');
 });
 test('A grant is refused when it is unlimited, vague, for oneself, for a member or for data the role cannot read',()=>{
- for(const bad of [{until:later(24*32)},{until:undefined},{until:now},{until:'x'},{from:later(5),until:later(4)},{reason:'ok'},{confirm:false},{duties:[]},{duties:['admin']},{duties:['countersign']},{duties:['treasury','treasury']},{memberId:'fs'},{memberId:'mem'},{memberId:'nobody'},{memberId:'cen',duties:['treasury']},{memberId:'sec',duties:['market']},{memberId:'aud',duties:['members']}])
+ for(const bad of [{until:later(24*32)},{until:undefined},{until:now},{until:'x'},{from:later(5),until:later(4)},{reason:'ok'},{confirm:false},{duties:[]},{duties:['admin']},{duties:['mandates']},{duties:['countersign']},{duties:['treasury','treasury']},{memberId:'fs'},{memberId:'mem'},{memberId:'nobody'},{memberId:'cen',duties:['treasury']},{memberId:'sec',duties:['market']},{memberId:'aud',duties:['members']}])
   assert.throws(()=>act(base(),'fs','grantAccess',grant(bad)),undefined,JSON.stringify(bad));
  for(const who of ['pres','dir','tre','sec'])assert.throws(()=>act(base(),who,'grantAccess',grant({memberId:'aud'})),denied);
  for(const d of duties)for(const r of eligible[d])assert.notEqual(r,'member');
@@ -133,8 +134,8 @@ const signed=(s,...who)=>who.reduce((s,w)=>act(s,w,'signBlock',{id:s.blocks.at(-
 test('Three different seats block an account: president, director and one committee member',()=>{
  let s=act(act(base(),'fs','grantAccess',grant()),'pres','requestBlock',ask);
  assert.throws(()=>signed(s,'pres'),/déjà/);
- for(const who of ['fs','mem'])assert.throws(()=>signed(s,who),undefined,who);
- s=signed(s,'tre');assert.throws(()=>signed(s,'sec'),/déjà/);
+ for(const who of ['fs','mem','tre','aud'])assert.throws(()=>signed(s,who),undefined,who);
+ s=signed(s,'f1');assert.throws(()=>signed(s,'f2'),/déjà/);
  assert.ok(!s.members[1].accessSuspended);assert.ok(signedMember(s,{userId:'login-fs'}));
  act(s,'fs','receipt',samples.receipt);
  const before=structuredClone(s);s=signed(s,'dir');
@@ -143,7 +144,7 @@ test('Three different seats block an account: president, director and one commit
  assert.deepEqual(rights(s,s.members[1],now),[]);assert.throws(()=>act(s,'fs','receipt',samples.receipt));
  assert.throws(()=>act(s,'pres','receipt',samples.receipt),denied,'the grant given by the blocked account is void');
  // The same three seats restore it; the old grant stays withdrawn.
- s=signed(act(s,'dir','requestBlock',{...ask,kind:'unblock'},later(1)),'pres','aud');
+ s=signed(act(s,'dir','requestBlock',{...ask,kind:'unblock'},later(1)),'pres','f4');
  assert.equal(s.members[1].accessSuspended,false);act(s,'fs','receipt',samples.receipt);
  assert.throws(()=>act(s,'pres','receipt',samples.receipt),denied);
 });
@@ -152,7 +153,7 @@ test('When the president or the director is targeted, the financial secretary ta
   let s=act(base(),'fs','requestBlock',{...ask,memberId:target});
   assert.throws(()=>signed(s,target));
   s=signed(s,other);assert.ok(!s.members.find(m=>m.id===target).accessSuspended);
-  s=signed(s,'cen');assert.equal(s.members.find(m=>m.id===target).accessSuspended,true);
+  s=signed(s,'f3');assert.equal(s.members.find(m=>m.id===target).accessSuspended,true);
   assert.throws(()=>act(s,'fs','secureAccount',{id:target,operation:'restore',confirm:true,reason:'Alone and quickly'}));
  }
  assert.throws(()=>act(base(),'fs','requestBlock',{...ask,memberId:'tre'}),undefined,'no seat for the financial secretary against the committee');
@@ -172,16 +173,16 @@ test('A pending request freezes roles, expires after 72 hours and can be withdra
  for(const who of ['mem','fs'])assert.throws(()=>act(base(),who,'requestBlock',ask));
 });
 test('A signature given by someone who lost the seat no longer counts',()=>{
- let s=signed(act(base(),'pres','requestBlock',ask),'tre');s.members[3].role='member';
+ let s=signed(act(base(),'pres','requestBlock',ask),'f1');s.council.current.members.shift();
  s=signed(s,'dir');assert.ok(!s.members[1].accessSuspended);
- s=signed(s,'aud');assert.equal(s.members[1].accessSuspended,true);
+ s=signed(s,'f4');assert.equal(s.members[1].accessSuspended,true);
 });
 test('The person targeted is not warned; members see neither requests nor other people’s temporary access',()=>{
  let s=act(act(base(),'fs','grantAccess',grant({memberId:'sec',duties:['meetings']})),'pres','requestBlock',ask);const id=s.blocks[0].id;
  const view=who=>visibleState(s,s.members.find(m=>m.id===who));
  assert.equal(JSON.stringify(view('fs')).includes(id),false);assert.equal(JSON.stringify(view('fs')).includes('suspectes'),false);
- for(const who of ['pres','dir','tre','sec','cen','aud'])assert.equal(view(who).blocks.length,1,who);
- assert.equal(view('mem').blocks.length,0);
+ for(const who of ['pres','dir','f1','f4'])assert.equal(view(who).blocks.length,1,who);
+ for(const who of ['mem','tre','sec','cen','aud'])assert.equal(view(who).blocks.length,0,who);
  for(const [who,n] of [['pres',1],['dir',1],['fs',1],['sec',1],['tre',0],['mem',0]])assert.equal(view(who).grants.length,n,who);
 });
 test('The three managers read the same data',()=>{

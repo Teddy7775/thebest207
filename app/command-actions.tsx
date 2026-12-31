@@ -1,9 +1,11 @@
 'use client';
-import {may,grantActive,registrars} from '@/lib/permissions';
-import {openBlocks,mayOpenBlock} from '@/lib/emergency';
+import {may,grantActive,registrars,managers} from '@/lib/permissions';
+import {openBlocks} from '@/lib/emergency';
+import {openInterims,person,signatory} from '@/lib/interim';
+import {CouncilPanel,InterimPanel} from './governance';
 import {TemporaryAccess,EmergencyBlock} from './access-panel';
 import React,{useState} from 'react';
-import {CalendarDays,Clock,ListOrdered,ShieldCheck,ShieldAlert,Landmark,SlidersHorizontal,ChevronRight} from 'lucide-react';
+import {CalendarDays,Clock,ListOrdered,ShieldCheck,ShieldAlert,Landmark,SlidersHorizontal,ChevronRight,UserCheck,Users} from 'lucide-react';
 import {activeCycle,monthAdd,payoutAmount,type State,type Member} from '@/lib/domain';
 import {proposedCreditPolicy} from '@/lib/credit';
 import {orderLocked,ordinary,turns} from '@/lib/beneficiary-order';
@@ -22,6 +24,7 @@ function Policy({s,lang,act,busy}:Props){
 export default function CommandActions(props:Props){
  const {s,actor,lang,day,section,selectSection,go,busy,act,fmt}=props;
  const t=(f:string,e:string)=>lang==='fr'?f:e;
+ const signs=signatory(s,person(s,actor.id)||actor);
  const c=activeCycle(s),admin=may(actor,'admin'),cycles=may(actor,'cycles');
  const date=(iso:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso+'T12:00Z'));
  const rounds=c?ordinary(c):[],planned=rounds.filter(x=>x.status==='planned');
@@ -39,7 +42,9 @@ export default function CommandActions(props:Props){
   ['dates',CalendarDays,t('Durée du cycle','Cycle duration'),!!c,0],
   ['credit',Landmark,t('Politique de crédit','Credit policy'),admin,0],
   ['grants',Clock,t('Accès temporaires','Temporary access'),actor.role!=='member',(s.grants||[]).filter(g=>grantActive(s,g,new Date().toISOString())).length],
-  ['emergency',ShieldAlert,t('Blocage d’urgence','Emergency block'),mayOpenBlock(actor.role),openBlocks(s).length],
+  ['emergency',ShieldAlert,t('Blocage d’urgence','Emergency block'),signs,openBlocks(s).length],
+  ['interim',UserCheck,t('Intérim','Stand-in'),signs,openInterims(s).length],
+  ['council',Users,t('Comité directeur','Steering committee'),managers.includes(actor.role),s.council?.proposed?1:0],
   ['access',ShieldCheck,t('Habilitations','Permissions'),true,admin?s.adminAccessRequests?.filter(x=>x.status==='pending').length:0]
  ] as const;
  const active=tabs.find(v=>v[0]===section&&v[3]);
@@ -70,7 +75,9 @@ export default function CommandActions(props:Props){
    </div>}
    {section==='access'&&<AdminCenter state={s} {...{actor,lang,act,busy}}/>}
    {section==='grants'&&actor.role!=='member'&&<TemporaryAccess {...{s,actor,lang,act,busy}}/>}
-   {section==='emergency'&&mayOpenBlock(actor.role)&&<EmergencyBlock {...{s,actor,lang,act,busy}}/>}
+   {section==='emergency'&&signs&&<EmergencyBlock {...{s,actor,lang,act,busy}}/>}
+   {section==='interim'&&signs&&<InterimPanel {...{s,actor,lang,act,busy}}/>}
+   {section==='council'&&managers.includes(actor.role)&&<CouncilPanel {...{s,actor,lang,act,busy}}/>}
    {section==='credit'&&admin&&<><p>{t('Impact : capacité d’emprunt, contrôle des demandes et réserve GOLD. Les prêts déjà comptabilisés sont conservés.','Affects borrowing capacity, application checks and the GOLD reserve. Booked loans are preserved.')}</p><Policy {...props}/></>}
    {section==='dates'&&c&&<>
     <b>{date(c.start)} → {date(c.end)}</b>

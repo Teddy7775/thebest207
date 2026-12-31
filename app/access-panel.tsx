@@ -4,9 +4,10 @@ import {Clock,PenLine,ShieldAlert} from 'lucide-react';
 import type {Member,State} from '@/lib/domain';
 import {duties,dutyNames,eligible,managers,may,type Duty,type Grant} from '@/lib/permissions';
 import {blockOpen,openBlocks,seatNames,seatOf,seats} from '@/lib/emergency';
+import {onCouncil,person} from '@/lib/interim';
 
-type Props={s:State;actor:Member&{can?:readonly string[]};lang:'fr'|'en';busy:boolean;act:(a:string,p:Record<string,unknown>)=>Promise<boolean>};
-const tools=(lang:'fr'|'en')=>({
+export type Props={s:State;actor:Member&{can?:readonly string[]};lang:'fr'|'en';busy:boolean;act:(a:string,p:Record<string,unknown>)=>Promise<boolean>};
+export const tools=(lang:'fr'|'en')=>({
  t:(f:string,e:string)=>lang==='fr'?f:e,
  pick:(v:readonly [string,string])=>v[lang==='fr'?0:1],
  when:(iso:string)=>new Intl.DateTimeFormat(lang==='fr'?'fr-FR':'en-US',{dateStyle:'medium',timeStyle:'short'}).format(new Date(iso))
@@ -15,16 +16,16 @@ const roleNames:Record<string,[string,string]>={president:['Présidente','Presid
 // Local wall-clock value expected by <input type="datetime-local">.
 const local=(d:Date)=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
 
-const endAfter=(from:string,hours:number)=>local(new Date((from?Date.parse(from):Date.now())+hours*36e5));
+export const endAfter=(from:string,hours:number)=>local(new Date((from?Date.parse(from):Date.now())+hours*36e5));
 // Current time, refreshed while the panel is open and never behind the latest record shown.
-function useNow(marks:string[]){
+export function useNow(marks:string[]){
  const [now,setNow]=useState(()=>new Date().toISOString());
  useEffect(()=>{const id=setInterval(()=>setNow(new Date().toISOString()),20000);return ()=>clearInterval(id);},[]);
  return marks.reduce((a,b)=>a>b?a:b,now);
 }
 
 export function TemporaryAccess({s,actor,lang,busy,act}:Props){
- const {t,pick,when}=tools(lang),admin=may(actor,'admin'),now=useNow((s.grants||[]).map(g=>g.at));
+ const {t,pick,when}=tools(lang),admin=may(actor,'mandates'),now=useNow((s.grants||[]).map(g=>g.at));
  const people=s.members.filter(m=>m.active&&!m.accessSuspended&&m.role!=='member'&&m.id!==actor.id);
  const [memberId,setMember]=useState(''),[chosen,choose]=useState<Duty[]>([]),[from,setFrom]=useState(''),[until,setUntil]=useState(''),[reason,setReason]=useState(''),[sure,setSure]=useState(false);
  const target=people.find(m=>m.id===memberId),name=(id?:string)=>s.members.find(m=>m.id===id)?.name||'—';
@@ -48,11 +49,11 @@ export function TemporaryAccess({s,actor,lang,busy,act}:Props){
 }
 
 export function EmergencyBlock({s,actor,lang,busy,act}:Props){
- const {t,pick,when}=tools(lang),now=useNow((s.blocks||[]).map(b=>b.at)),me=s.members.find(m=>m.id===actor.id)||actor;
+ const {t,pick,when}=tools(lang),now=useNow((s.blocks||[]).map(b=>b.at)),me=person(s,actor.id)||actor;
  const [memberId,setMember]=useState(''),[reason,setReason]=useState(''),[sure,setSure]=useState(false);
- const name=(id:string)=>s.members.find(m=>m.id===id)?.name||'—';
+ const name=(id:string)=>person(s,id)?.name||'—';
  const list=(s.blocks||[]).slice().reverse(),pending=openBlocks(s,now);
- const targets=s.members.filter(m=>m.active&&m.role!=='member'&&seatOf(s,me,m.id)&&!pending.some(b=>b.targetId===m.id)).sort((a,b)=>Number(managers.includes(b.role))-Number(managers.includes(a.role)));
+ const targets=(s.directory||s.members).filter(m=>m.active&&(m.role!=='member'||onCouncil(s,m)||s.interims?.some(i=>i.status==='active'&&i.memberId===m.id))&&seatOf(s,me,m.id)&&!pending.some(b=>b.targetId===m.id)).sort((a,b)=>Number(managers.includes(b.role))-Number(managers.includes(a.role)));
  const target=targets.find(m=>m.id===memberId),kind=target?.accessSuspended?'unblock':'block';
  return <section className="access-block"><div className="cc-row"><b><ShieldAlert size={16}/> {t('Blocage d’urgence d’un compte','Emergency account block')}</b><span className="cc-tag">{pending.length}</span></div>
   <p>{t('Trois personnes différentes signent, chacune avec son propre compte : la présidente, le directeur des projets et un membre du comité directeur. À la troisième signature, le compte est déconnecté et ne peut plus rien faire. Aucune donnée n’est modifiée. Le rétablissement exige aussi trois signatures.','Three different people sign, each with their own account: the president, the project director and one steering committee member. At the third signature the account is signed out and can do nothing. No record is changed. Restoring access also requires three signatures.')}</p>
