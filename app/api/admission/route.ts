@@ -1,4 +1,5 @@
 import {signedMember,submitAdmission,decideAdmission} from '@/lib/admissions';
+import {acceptPresidency,invitedAsPresident} from '@/lib/presidency';
 import {authenticated,readState,json,fail,body,saveState} from '@/lib/server';
 import {check} from '@/lib/domain';
 export const dynamic='force-dynamic';
@@ -16,7 +17,7 @@ export async function GET(){try{
     (m.role==='member'||actor?.role==='president'&&m.role!=='president');
   return {...summary,id:r.id,name:r.name,phone:r.phone,email:r.email,sponsorCode:r.sponsorCode,registeredName:m?.name,ready};
  });
- return json({user:{email:u.email,name:u.fullName||''},office,requests,memberCode:actor?.memberCode,version:office?version:undefined});
+ return json({user:{email:u.email,name:u.fullName||''},office,invited:invitedAsPresident(state,u),requests,memberCode:actor?.memberCode,version:office?version:undefined});
 }catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  const u=await authenticated(),p=await body(req),data=await readState();
@@ -25,6 +26,9 @@ export async function POST(req:Request){try{
  if(p.action==='submit'){
   const next=submitAdmission(state,u,p);
   if(next.admissions?.length!==state.admissions?.length)await saveState(next,version);
+ }else if(p.action==='acceptPresidency'){
+  check(p.confirm===true,'Confirmez l’acceptation.','Confirm acceptance.');
+  await saveState(acceptPresidency(state,u),version);
  }else{
   check(p.action==='decide','Action inconnue.','Unknown action.');
   const actor=signedMember(state,u);

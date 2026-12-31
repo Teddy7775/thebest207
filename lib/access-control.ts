@@ -34,6 +34,7 @@ export function stripPrivateFields(s:State,actor:Member){
   id:a.id,status:a.status,at:a.at,memberCode:a.memberCode,userId:'',email:'',name:'',phone:'',sponsorCode:''
  })):[];
  s.processed=[];
+ if(s.presidency?.by!==actor.id)delete s.presidency;
  s.audit=s.audit.map(a=>({...a,actor:a.action==='admissionRequested'?'application':a.actor,
   detail:actor.role==='president'?a.detail:'{}'}));
  if(!registrar)s.notices=s.notices.filter(n=>n.to.includes(actor.id)).map(n=>({...n,to:[actor.id],readBy:(n.readBy||[]).filter(id=>id===actor.id)}));

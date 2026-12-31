@@ -26,7 +26,9 @@ export async function POST(req:Request){try{
  const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
  if(input.action==='initialize'){
   allowBootstrap(user.userId);
-  check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||'Présidence TheBest237',email:user.email.toLowerCase(),userId:user.userId,role:'president',shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
+  const role=input.payload?.role??'president';check(['president','financial_secretary'].includes(role),'Fonction invalide.','Invalid role.');
+  check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||(role==='president'?'Présidence TheBest237':'Secrétariat financier TheBest237'),email:user.email.toLowerCase(),userId:user.userId,role,shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
+  if(role!=='president')s.presidency={by:s.members[0].id};
   const archive=await sourceArchive();
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
   else s.members[0].memberCode='TB237-00001';
