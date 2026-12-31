@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Shared hosting limits processes per account; the default is one worker per CPU core.
+  experimental: { cpus: 2 },
   async headers() {
     return [{
       source: "/:path*",

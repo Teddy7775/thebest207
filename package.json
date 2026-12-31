@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "node scripts/prepare-data.mjs && next dev",
-    "build": "node scripts/prepare-data.mjs && next build",
+    "build": "node scripts/prepare-data.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
