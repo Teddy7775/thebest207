@@ -4,7 +4,8 @@ import {incorporateCurrentCycle} from '@/lib/sources/current-cycle';
 import { sourceArchive } from '@/lib/sources/archive';
 import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
-import {journalWrites,runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState, bucket } from '@/lib/server';
+import {runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState } from '@/lib/server';
+import {first,run} from '@/lib/store';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
@@ -17,7 +18,7 @@ function allowBootstrap(id:string){
 export async function GET(req:Request){try{
  const user=await authenticated(),hint=req.headers.get('X-Community-Stamp');
  if(hint){
-  const row=await db().prepare('SELECT version FROM communities WHERE id = ?').bind('thebest237').first<{version:number}>();
+  const row=await first<{version:number}>(await db(),'SELECT version FROM communities WHERE id = ?',['thebest237']);
   if(row&&hint===await stamp(user.userId,row.version))return json({unchanged:true});
  }
  const data=await readState();if(!data){if(runtime().THEBEST_SETUP_USER_ID!==user.userId)return json({configurationRequired:true,setupId:user.userId});return json({setupRequired:true,user:{name:user.displayName,email:user.email}});}const known=signedMember(data.state,user);if(!known)return json({admissionRequired:true,user:{name:user.fullName,email:user.email}});return json({...await responseState(data.state,data.version,known),stamp:await stamp(user.userId,data.version),day:today()});}catch(e){return fail(e);}}
@@ -29,7 +30,7 @@ export async function POST(req:Request){try{
   const archive=await sourceArchive();
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
   else s.members[0].memberCode='TB237-00001';
-  const result=await db().prepare('INSERT OR IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)').bind('thebest237',user.userId,await encodeState(s),0,new Date().toISOString()).run();check(result.meta.changes===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(await responseState(s,0,s.members[0]));
+  const created=await run(await db(),'INSERT IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)',['thebest237',user.userId,await encodeState(s),0,new Date().toISOString()]);check(created===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(await responseState(s,0,s.members[0]));
  }
  const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
  if(ctx.state.processed.includes(input.requestId))return json(await responseState(ctx.state,ctx.version,ctx.actor));
@@ -38,13 +39,9 @@ export async function POST(req:Request){try{
  s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
  if(input.action==='closeCycle'){
   const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;
-  // D1 batch is atomic. A guarded archive insert precedes the guarded state write.
-  const writes=await journalWrites(s,ctx.version);const archiveKey='cycles/'+cycle.id+'/'+uid()+'.json';await bucket().put(archiveKey,JSON.stringify(s),{httpMetadata:{contentType:'application/json'}});s=compactState(s);const encoded=await encodeState(s);check(encoded.length<1800000,'Archive volumineuse.','Archive too large.',413);
-  const res=await db().batch([
-   ...writes,
-   db().prepare('INSERT INTO archives (id,cycle,content,created_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM communities WHERE id = ? AND version = ?)').bind(cycle.id,cycle.name,JSON.stringify({blob:archiveKey}),new Date().toISOString(),'thebest237',ctx.version),
-   db().prepare('UPDATE communities SET state = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(encoded,new Date().toISOString(),'thebest237',ctx.version)
-  ]);if(res.at(-1)!.meta.changes!==1)await bucket().delete(archiveKey);check(res.at(-1)!.meta.changes===1,'Modification simultanée : rechargez.','Concurrent edit: refresh.',409);
+  // The full pre-compaction state is archived in the same transaction as the journal and the new state.
+  const full=s;s=compactState(s);
+  await saveState(s,ctx.version,{journal:full,archive:{id:cycle.id,cycle:cycle.name,content:await encodeState(full)}});
  }else await saveState(s,ctx.version);
  return json(await responseState(s,ctx.version+1,linked));
  }catch(e){return fail(e);}}

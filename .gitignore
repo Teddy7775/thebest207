@@ -15,7 +15,6 @@
 
 # next.js
 /.next/
-/.vinext/
 /out/
 
 # misc
@@ -37,7 +36,6 @@ yarn-error.log*
 # typescript
 next-env.d.ts
 /dist/
-/.wrangler/
 # Checkout-local execution profile and tool state; never publish them.
 /.sites-runtime/
 /.agents/
@@ -74,7 +72,6 @@ lib/regulation.ts
 *.local.json
 __pycache__/
 *.pyc
-!wrangler.local.json
 reglement.txt
 aliases.json
 *-[Ss]ources-*.json

@@ -1,7 +1,7 @@
 import {signedMember} from '@/lib/admissions';
 import {paymentView} from '@/lib/access-control';
 import {deliverReceipt,drainReceipts} from '@/lib/payments/delivery';
-import { context,json,fail,body,runtime } from '@/lib/server';
+import { context,json,fail,body,runtime,publicOrigin } from '@/lib/server';
 import { check } from '@/lib/domain';
 import { paymentConfig,createCheckout } from '@/lib/payments/providers';
 import { newPayment,settlePayment } from '@/lib/payments/ledger';
@@ -16,7 +16,7 @@ export async function POST(req:Request){try{
   const existing=c.state.payments?.find(p=>p.id===input.id);if(existing)check(existing.createdBy===c.actor.id&&existing.memberId===input.memberId&&existing.amount===input.amount&&existing.kind===input.kind&&existing.provider===provider&&existing.sessionId===(input.sessionId||undefined)&&existing.fineId===(input.fineId||undefined),'Identifiant déjà utilisé pour une autre demande.','Identifier already used for a different request.',409);
   let state=existing?c.state:await mutatePaymentState(s=>{const actor=signedMember(s,c.user);check(actor&&actor.id===c.actor.id,'Accès retiré.','Access revoked.',403);check(!(s.payments||[]).some(p=>p.id===input.id),'Demande concurrente : rechargez.','Concurrent request: reload.',409);const p=newPayment(s,actor,input,provider,cfg.test);s.payments=s.payments||[];s.payments.push(p);return s;});
   let p=state.payments!.find(p=>p.id===input.id)!;if(p.checkoutUrl)return json({payment:paymentView(p,c.actor)});
-  const origin=new URL(req.url).origin,result=await createCheckout(p,runtime(),origin,state.members.find(m=>m.id===p.memberId)?.memberCode||p.memberId);
+  const origin=publicOrigin(req),result=await createCheckout(p,runtime(),origin,state.members.find(m=>m.id===p.memberId)?.memberCode||p.memberId);
   state=await mutatePaymentState(s=>{const x=s.payments!.find(q=>q.id===p.id)!;if(!x.providerId){Object.assign(x,result);x.status='pending';x.updatedAt=new Date().toISOString();}return s;});return json({payment:paymentView(state.payments!.find(q=>q.id===p.id)!,c.actor)});
  }
  const payment=c.state.payments?.find(p=>p.id===input.id);check(payment&&(finance||payment.memberId===c.actor.id),'Paiement inaccessible.','Payment inaccessible.',403);

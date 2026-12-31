@@ -15,7 +15,7 @@ La feuille distingue séance active et simulation, avec saisie des cotisations e
 
 ## Version 20 · Journal des opérations et clôture
 
-Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Appliquer le schéma SQL 0001 après le schéma initial avant utilisation.
+Les écritures sont conservées en centimes signés. Une séance peut se clôturer avec un report négatif. Les tables sont créées automatiquement au premier accès à la base.
 
 ## Version 19 · Report de séance
 
@@ -43,10 +43,10 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 15 · Accès et confidentialité
 
-**Première installation sur base vide :** garder le site privé. Après connexion, le propriétaire relève son propre identifiant de site affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
+**Première installation sur base vide :** ne communiquer l’adresse qu’après l’initialisation. Après connexion, le propriétaire relève son propre identifiant de compte affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
 
 1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
-2. Partager le site en lecture avec la personne concernée et lui remettre son identifiant en privé. Elle ouvre /inscription avec son propre compte. Un identifiant métier ne sert jamais de mot de passe.
+2. Remettre à la personne concernée son identifiant en privé. Elle ouvre /inscription et se connecte avec le code reçu à son adresse e-mail vérifiée. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
 5. **Incident** : la présidence peut suspendre l’accès en ligne, puis le rétablir après vérification. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
@@ -78,19 +78,16 @@ Le centre de commande est la page d’accueil du bureau. Il regroupe le calendri
 
 ## Démarrage local
 
-Utiliser Node.js 24, pnpm 11.25.0 et un terminal dans le dossier contenant package.json.
-Pour une nouvelle installation, exécuter :
+Utiliser Node.js 22.13 ou plus récent, pnpm 11.25.0 et une base MySQL 8 ou MariaDB 10.6+ vide.
+Copier .env.example vers .env.local, renseigner la base et AUTH_SECRET, puis exécuter :
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run db:local
 pnpm dev
 ```
 
-La commande **db:local** applique les migrations 0000 et 0001 à une base D1 locale vierge ;
-ne la lancer qu’une fois par base. Le serveur de développement utilise normalement
-http://localhost:5173. Choisir la démonstration ou se connecter localement avec
-l’identité de développement simulée. La première initialisation crée la présidence.
+Ouvrir http://localhost:3000. Les tables sont créées au premier accès. Sans boîte SMTP
+configurée, et uniquement en développement, le code de connexion s’affiche dans le terminal.
 Utiliser uniquement des données fictives dans cet environnement.
 
 ```sh
@@ -100,7 +97,9 @@ pnpm run build
 ```
 
 Les tests du domaine utilisent le support TypeScript de Node, sans appels aux
-prestataires de paiement. Les tests d’import reconstruisent deux classeurs fictifs,
+prestataires de paiement. Les tests de base de données et de connexion s’exécutent si TEST_DB_NAME
+(terminé par _test), TEST_DB_USER, TEST_DB_PASSWORD et TEST_DB_PORT désignent une base jetable ;
+ses tables sont vidées. Sans ces variables, ils sont ignorés. Les tests d’import reconstruisent deux classeurs fictifs,
 y compris des anomalies volontaires, indépendamment des données privées.
 
 ## Repères dans le projet
@@ -113,7 +112,8 @@ y compris des anomalies volontaires, indépendamment des données privées.
 | lib/credit.ts, lib/gold*.ts | Capacité, validation, prêts, intérêts et rapprochement GOLD |
 | lib/sources/ | Import, reprise, contrôles et corrections traçables |
 | lib/payments/ | Stripe, PayPal, rapprochement et reçus |
-| db/, drizzle/ | Schéma et migrations D1 ; pièces et archives dans R2 |
+| lib/store.ts | Schéma MySQL et enregistrement transactionnel (journal, archives, état) |
+| lib/auth.ts, app/connexion/ | Codes de connexion par e-mail et sessions |
 | tests/ | Tests automatisés et exemples synthétiques |
 
 Une part par défaut représente 1 000 USD à chacune des 20 séances ordinaires.
@@ -142,8 +142,8 @@ le traitement distinct des anciens prêts.
    décrit la structure historique étudiée ; ce n’est pas un audit des écritures en direct.
 
 L’archive des sources est distincte des opérations enregistrées ensuite dans l’application.
-Pour conserver celles-ci, prévoir séparément une sauvegarde protégée de la base D1,
-des objets R2 et des paramètres. L’export du journal (GET /api/export) n’est
+Pour conserver celles-ci, prévoir séparément une sauvegarde protégée de la base MySQL
+et des paramètres. L’export du journal (GET /api/export) n’est
 pas un fichier source-manifest.json. Ne pas remplacer la base existante.
 
 Le script Python scripts/analyze-sources.py correspond à l’analyse spécifique des deux
@@ -153,19 +153,28 @@ Il n’est pas requis pour exécuter l’application ni pour réutiliser l’exp
 
 ## Hébergement et services
 
-La cible d’origine est un Worker Vinext/React avec D1 (DB), R2 (BUCKET) et
-authentification fournie par Sites. Le manifeste .openai/hosting.json ne contient
-aucun identifiant du site de production. Attribuer à une nouvelle instance son propre
-identifiant et ses propres ressources. GitHub Pages ne peut pas exécuter ces routes serveur.
+L’application est un serveur Next.js standard avec une base MySQL/MariaDB, prévu pour
+l’hébergement Node.js de Hostinger : `pnpm run build` puis `pnpm run start`.
+Elle ne peut pas être publiée comme site statique.
 
-Pour un autre hébergeur, adapter app/chatgpt-auth.ts à une identité vérifiée côté serveur.
-Les en-têtes d’identité de Sites ne doivent provenir que d’une passerelle de confiance
-qui supprime les valeurs reçues du client. Réserver la première connexion à la présidence.
-Le serveur local et son authentification simulée ne doivent pas être exposés sur Internet.
+**Connexion.** Un code à 8 chiffres, valable 10 minutes et 5 essais, est envoyé par e-mail.
+La session dure 7 jours. Seules des empreintes des codes et des sessions sont conservées.
+Limites : 8 codes par heure et par adresse, 200 au total. L’identité ne provient jamais
+d’un en-tête de la requête. La sécurité d’un compte dépend donc de celle de sa boîte e-mail.
+
+**Réglages obligatoires en production :** APP_ORIGIN (adresse publique exacte), AUTH_SECRET
+(au moins 32 caractères aléatoires), la base (DB_*) et une boîte d’envoi (SMTP_*, EMAIL_FROM).
+
+**Tâche planifiée.** Appeler POST /api/dispatch avec `Authorization: Bearer CRON_SECRET`
+pour publier les messages programmés et envoyer les reçus en attente.
+
+**Reprise depuis l’ancienne version.** Les identifiants de compte changent avec le mode de
+connexion : aucune base D1 existante ne doit être copiée telle quelle. Prévoir une reprise
+contrôlée des données et un nouveau rattachement de chaque membre.
 
 Configurer les secrets dans l’environnement sécurisé de l’hébergeur (voir .env.example).
 Les courriels, les paiements réels et les notifications des prestataires nécessitent
 une configuration distincte, des autorisations et des tests des webhooks signés.
-Les fichiers de licence des composants tiers sont conservés dans build/ et vendor/.
+Les fichiers de licence des composants tiers sont conservés dans vendor/.
 
 **THEBEST237    Together We thrive**

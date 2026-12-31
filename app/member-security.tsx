@@ -1,4 +1,5 @@
 'use client';
+import {signOut} from '@/lib/sign-out';
 import React,{useEffect,useRef,useState} from 'react';
 import {ShieldCheck,ShieldAlert,LockKeyhole,ArrowRight} from 'lucide-react';
 import {canManageIdentity} from '@/lib/access-control';
@@ -82,7 +83,7 @@ export function usePrivacyScreen(enabled:boolean,lang:string){
   const text=document.createElement('p');text.textContent=t('THEBEST237 · Sur un appareil partagé, déconnectez-vous avant de partir.','THEBEST237 · Sign out before leaving a shared device.');
   const resume=document.createElement('button');resume.className='button primary';resume.textContent=t('Réafficher mon espace','Show my workspace');
   resume.onclick=()=>hide(false);
-  const exit=document.createElement('a');exit.href='/signout-with-chatgpt?return_to=/';exit.target='_top';exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
+  const exit=document.createElement('button');exit.onclick=()=>signOut();exit.textContent=t('Se déconnecter','Sign out');exit.className='button secondary';
   for(const el of [title,text,resume,exit])curtain.appendChild(el);document.body.appendChild(curtain);
   curtain.oncancel=e=>e.preventDefault();curtain.showModal();
   return ()=>{curtain.close();curtain.remove();};
