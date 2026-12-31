@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,applyAction,visibleState,balance} from '../lib/domain.ts';
 import {rights,duties,rightsChangeAt} from '../lib/permissions.ts';
 import {currentInterim,viewer} from '../lib/interim.ts';
-import {pendingSignatures} from '../lib/elections.ts';
+import {pendingSignatures,hideBallots} from '../lib/elections.ts';
 
 const now='2026-07-20T15:00:00Z',later=d=>new Date(Date.parse(now)+d*864e5).toISOString();
 const roles={pres:'president',fs:'financial_secretary',dir:'investment_director',tre:'treasurer',mem:'member',mem2:'member',f1:'member',f2:'member',f3:'member',f4:'member'};
@@ -154,4 +154,51 @@ test('Founders receive names only; members see certified results only',()=>{
  assert.equal(m.interims.length,0);assert.equal(m.directory,undefined);assert.equal(m.elections[0].offices[0].winnerId,undefined);assert.equal(m.elections[0].status,'planned');
  for(const who of ['mem2','f1','tre'])assert.equal(/@example/.test(JSON.stringify(view(who).council)),false);
  s=certify(s,'pres','f1');assert.equal(view('mem2').elections[0].offices[0].winnerId,'mem2');assert.equal(s.directory,undefined);
+});
+
+const code=i=>'ABCDEFGH'+'ABCDEFGHJK'[i]+'2',ballot=(i,fs='mem2',tr='mem')=>({code:code(i),choices:{financial_secretary:fs,treasurer:tr}});
+const opened=(s=base())=>{s=act(s,'fs','planElection',plan);return act(s,'fs','openVote',{id:s.elections[0].id,closesAt:later(.2)});};
+const vote=(s,who,p,at)=>act(s,who,'castVote',{id:s.elections[0].id,...p},at),mark=(s,who,memberId,voted=true)=>act(s,who,'markPaper',{id:s.elections[0].id,memberId,voted});
+test('App and paper votes share one roll: nobody votes twice',()=>{
+ let s=vote(opened(),'mem',ballot(0));
+ assert.throws(()=>vote(s,'mem',ballot(1)),/déjà voté/);assert.throws(()=>mark(s,'fs','mem'),/déjà voté/);
+ s=mark(s,'fs','f1');assert.throws(()=>vote(s,'f1',ballot(1)),/déjà voté/);
+ vote(mark(s,'pres','f1',false),'f1',ballot(1));
+ for(const who of ['mem2','tre'])assert.throws(()=>mark(s,who,'f2'),undefined,who);
+ for(const bad of [{code:'x'},{code:code(0)},{choices:{financial_secretary:'mem2'}},{choices:{financial_secretary:'pres',treasurer:'mem'}},{confirm:false}])assert.throws(()=>vote(s,'f2',{...ballot(2),...bad}),undefined,JSON.stringify(bad));
+ assert.throws(()=>vote(s,'f2',ballot(2),later(.2)),/pas ouvert/);
+ const late=act(s,'fs','addMember',{name:'Late',email:'late@example.test',shares:1,groups:[1]});assert.throws(()=>vote(late,late.members.at(-1).id,ballot(3)),/liste/);
+ assert.throws(()=>act(s,'fs','secureAccount',{id:'mem2',operation:'suspend',reason:'Alone and quickly'}),/vote est en cours/);
+ assert.throws(()=>act(s,'fs','planElection',{...plan,id:s.elections[0].id}));
+});
+test('A ballot carries no name, no time and no order, and stays hidden until the paper count is recorded',()=>{
+ let s=vote(vote(opened(),'mem',ballot(5)),'f1',ballot(2,'tre',''));const before=opened();
+ assert.deepEqual(s.elections[0].vote.ballots.map(b=>b.code),[code(2),code(5)]);assert.deepEqual(Object.keys(s.elections[0].vote.ballots[0]),['code','choices']);
+ assert.equal(s.audit.length,before.audit.length);assert.equal(JSON.stringify(s.audit).includes(code(5)),false);
+ for(const who of ['fs','pres','dir','f1','mem','tre']){const v=visibleState(s,viewer(s,of(s,who),now)).elections[0];assert.equal(v.vote.ballots.length,0,who);assert.equal(v.vote.turnout.app,2);assert.equal(JSON.stringify(v).includes(code(5)),false);}
+ assert.deepEqual(visibleState(s,of(s,'mem')).elections[0].vote.roll,{mem:'app'});
+ assert.equal(hideBallots(structuredClone(s)).elections[0].vote.ballots.length,0);
+});
+test('Results add both kinds of votes and must match the roll',()=>{
+ let s=opened();['mem','mem2','tre','f1','f2'].forEach((w,i)=>{s=vote(s,w,ballot(i,i<2?'tre':'mem2'));});for(const w of ['f3','f4','pres'])s=mark(s,'fs',w);
+ const id=s.elections[0].id,record=(s,mem2,tre,at)=>act(s,'fs','recordResults',{id,reference:'PV du 20 juillet',votes:{financial_secretary:{mem2,tre},treasurer:{mem:3}}},at);
+ assert.throws(()=>record(s,1,2),/encore ouvert/);
+ for(const who of ['fs','tre','mem2'])assert.throws(()=>act(s,who,'closeVote',{id}),undefined,who);
+ for(const who of ['fs','tre'])assert.throws(()=>act(s,who,'cancelElection',{id,reason:'Je perds cette élection'}),undefined,who);
+ s=act(s,'pres','closeVote',{id});assert.throws(()=>vote(s,'dir',ballot(8)),/pas ouvert/);
+ assert.throws(()=>record(s,2,2),/assemblée/);assert.throws(()=>record(s,0,1),/Égalité/);
+ s=record(s,2,1);const o=s.elections[0].offices[0];assert.deepEqual(o.votes,{mem2:5,tre:3});assert.equal(o.winnerId,'mem2');assert.equal(s.elections[0].voters,8);
+ // A rejected entry keeps the ballots, closed and hidden.
+ const again=act(s,'f1','rejectResults',{id,recordedAt:s.elections[0].recordedAt,reason:'Voix inversées'});assert.equal(again.elections[0].vote.ballots.length,5);assert.equal(visibleState(again,of(again,'fs')).elections[0].vote.ballots.length,0);assert.throws(()=>vote(again,'dir',ballot(8)));record(again,2,1);
+ assert.equal(visibleState(s,of(s,'mem')).elections[0].offices[0].votes,undefined);
+ s=certify(s,'f1','pres');assert.equal(visibleState(s,of(s,'mem')).elections[0].vote.ballots.length,5);assert.equal(s.handovers.length,2);
+ const few=structuredClone(s);few.elections[0].vote.ballots.pop();assert.equal(visibleState(few,of(few,'mem')).elections[0].vote.ballots.length,0);
+});
+test('Voting cannot open without candidates, for too long or twice',()=>{
+ const s=act(base(),'fs','planElection',plan),id=s.elections[0].id;
+ for(const closesAt of [now,later(32),undefined,'x'])assert.throws(()=>act(s,'fs','openVote',{id,closesAt}));
+ for(const who of ['pres','dir','mem'])assert.throws(()=>act(s,who,'openVote',{id,closesAt:later(1)}));
+ const o=act(s,'fs','openVote',{id,closesAt:later(1)});assert.throws(()=>act(o,'fs','openVote',{id,closesAt:later(1)}));
+ const none=act(base(),'fs','planElection',{...plan,offices:[{role:'censor',candidates:[]}]});assert.throws(()=>act(none,'fs','openVote',{id:none.elections[0].id,closesAt:later(1)}),/candidat/);
+ assert.equal(pendingSignatures(o,of(o,'mem'),now).votes,1);assert.equal(pendingSignatures(vote(o,'mem',ballot(0)),of(o,'mem'),now).votes,0);
 });

@@ -2,7 +2,7 @@ import {designatePresident,assumeFinance} from './presidency.ts';
 import {allow,can,grantAccess,revokeAccess,managers,planReaders,financeReaders,type Right} from './permissions.ts';
 import {applyEmergency,rolesFrozen,suspendAccount} from './emergency.ts';
 import {applyCouncil,applyInterim,onCouncil,viewer} from './interim.ts';
-import {applyElection} from './elections.ts';
+import {applyElection,voteOpen} from './elections.ts';
 import {CHARTER,withheldFee} from './charter.ts';
 import {stripPrivateFields,canManageIdentity} from './access-control.ts';
 import {swapImpact} from './coordination.ts';
@@ -152,7 +152,8 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
  case 'revokeAccess':revokeAccess(s,actor,p,now);break;
  case 'proposeCouncil':case 'decideCouncil':applyCouncil(s,actor,action,p,now);break;
  case 'grantInterim':case 'requestInterim':case 'signInterim':case 'withdrawInterim':case 'endInterim':applyInterim(s,actor,action,p,now);break;
- case 'planElection':case 'recordResults':case 'certifyElection':case 'rejectResults':case 'cancelElection':case 'signHandover':applyElection(s,actor,action,p,now);break;
+ case 'castVote':applyElection(s,actor,action,p,now);return s; // No audit line: its time could be matched with a ballot.
+ case 'planElection':case 'openVote':case 'markPaper':case 'closeVote':case 'recordResults':case 'certifyElection':case 'rejectResults':case 'cancelElection':case 'signHandover':applyElection(s,actor,action,p,now);break;
  case 'assumeFinance':assumeFinance(s,actor,p);break;
  case 'requestBlock':case 'signBlock':case 'withdrawBlock':{
   const detail=applyEmergency(s,actor,action,p,now);
@@ -194,6 +195,7 @@ export function applyAction(original:State,actorId:string,action:string,p:any,no
    check(!managers.includes(m.role)&&!onCouncil(s,m),'Bloquer ou rétablir un gestionnaire ou un membre du comité directeur exige trois signatures.','Blocking or restoring a manager or a steering committee member requires three signatures.',403);
    check(['suspend','restore'].includes(p.operation)&&!!m.accessSuspended===(p.operation==='restore'),'État du compte modifié.','Account status changed.',409);
    check(p.operation==='suspend'||s.blocks?.filter(b=>b.targetId===m.id&&b.status==='done').at(-1)?.kind!=='block','Ce compte a été bloqué par trois signatures : son rétablissement en exige trois.','This account was blocked by three signatures: restoring it requires three.',403);
+   check(p.operation!=='suspend'||!s.elections?.some(e=>voteOpen(e,now)),'Un vote est en cours : aucune suspension avant sa clôture, sauf par trois signatures.','Voting is in progress: no suspension before it closes, except by three signatures.',409);
    if(p.operation==='suspend')suspendAccount(s,m,actor.id,now);else m.accessSuspended=false;
   }
   s.audit.push({id:uid(),at:now,actor:actor.id,action:'secureAccount',detail:JSON.stringify({id:m.id,operation:p.operation,reason:p.reason.trim()})});return s;

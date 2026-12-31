@@ -55,6 +55,7 @@ export default function CommandCenter({permissions,dossierId,section,selectSecti
  add(t('Signature attendue : blocage d’urgence','Signature needed: emergency block'),duty.blocks,()=>go('command:emergency'),true);
  add(t('Signature attendue : intérim du secrétaire financier','Signature needed: acting financial secretary'),duty.interims,()=>go('command:interim'),true);
  add(t('Comité directeur à confirmer','Steering committee to confirm'),duty.council,()=>go('command:council'),true);
+ add(t('Vote ouvert : à vous de voter','Voting open: cast your vote'),duty.votes,()=>go('elections'),true);
  add(t('Résultats d’élection à certifier','Election results to certify'),duty.results,()=>go('elections'),true);
  add(t('Passation de pouvoir à signer','Handover to sign'),duty.handovers,()=>go('elections'),true);
  if(overdue?.origin==='college'&&overdue.voteBy!<day&&may(actor,'admin','countersign'))add(t('Élection du secrétaire financier en retard','Financial secretary election overdue'),1,()=>go('elections'),true);

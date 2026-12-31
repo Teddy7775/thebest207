@@ -4,7 +4,7 @@ import {Award,CheckCircle2,Handshake,PenLine,UserCheck,Users,Vote} from 'lucide-
 import type {Member,Role,State} from '@/lib/domain';
 import {managers,may} from '@/lib/permissions';
 import {COUNCIL_SIGNATURES,currentInterim,interimSeat,onCouncil,openInterims,person,signatory,type InterimSeat} from '@/lib/interim';
-import {CERTIFICATIONS,elective,handoverPart,mayCertify,officeNames,type Election,type Handover} from '@/lib/elections';
+import {CERTIFICATIONS,PUBLISH_FROM,elective,handoverPart,mayCertify,mustVote,officeNames,turnout,voteOpen,type Election,type Handover} from '@/lib/elections';
 import {EmergencyBlock,endAfter,tools,useNow,type Props} from './access-panel';
 
 const seatLabels:Record<InterimSeat,[string,string]>={president:['Présidente','President'],director:['Directeur des projets','Project director'],council:['Comité directeur','Steering committee']};
@@ -87,30 +87,71 @@ function PlanForm({s,lang,busy,act,election}:Props&{election?:Election}){
   <button className="button primary" disabled={busy||!offices.length}>{election?t('Enregistrer','Save'):t('Programmer l’élection','Schedule the election')}</button></form>;
 }
 function ResultForm({lang,busy,act,election}:Props&{election:Election}){
- const {t,pick}=tools(lang);
+ const {t,pick}=tools(lang),count=election.vote&&turnout(election.vote);
  return <form className="compact-form" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
   await act('recordResults',{id:election.id,voters:Number(f.get('voters')),reference:f.get('reference'),votes:Object.fromEntries(election.offices.map(o=>[o.role,Object.fromEntries(o.candidates.map(c=>[c.id,Number(f.get(o.role+':'+c.id))]))])),confirm:f.has('sure')});}}>
-  <label className="form-field">{t('Nombre de votants','Number of voters')}<input type="number" name="voters" required min={1} max={1000} defaultValue={election.voters}/></label>
-  {election.offices.map(o=><fieldset className="access-duties" key={o.role}><legend>{pick(officeNames[o.role])}</legend>{o.candidates.map(c=><label className="form-field vote" key={c.id}>{c.name}<input type="number" name={o.role+':'+c.id} required min={0} max={1000} defaultValue={o.votes?.[c.id]} aria-label={t('Voix pour ','Votes for ')+c.name+' · '+pick(officeNames[o.role])}/></label>)}{!o.candidates.length&&<p className="muted">{t('Aucun candidat.','No candidate.')}</p>}</fieldset>)}
+  {count?<p className="notice">{t('Saisissez seulement les bulletins papier : ','Enter paper ballots only: ')}{count.paper} {t('votants en assemblée. Les','assembly voters. The')} {count.app} {t('votes de l’application s’ajoutent automatiquement et ne s’affichent qu’après cet enregistrement.','app votes are added automatically and appear only after you save.')}</p>:<label className="form-field">{t('Nombre de votants','Number of voters')}<input type="number" name="voters" required min={1} max={1000} defaultValue={election.voters}/></label>}
+  {election.offices.map(o=><fieldset className="access-duties" key={o.role}><legend>{pick(officeNames[o.role])}</legend>{o.candidates.map(c=><label className="form-field vote" key={c.id}>{c.name}<input type="number" name={o.role+':'+c.id} required min={0} max={count?count.paper:1000} defaultValue={count?o.paper?.[c.id]??(count.paper?undefined:0):o.votes?.[c.id]} aria-label={t('Voix pour ','Votes for ')+c.name+' · '+pick(officeNames[o.role])}/></label>)}{!o.candidates.length&&<p className="muted">{t('Aucun candidat.','No candidate.')}</p>}</fieldset>)}
   <label className="form-field">{t('Référence du procès-verbal','Minutes reference')}<input name="reference" required minLength={8} maxLength={500} defaultValue={election.reference}/></label>
   <label className="check-label"><input type="checkbox" name="sure" required/>{t('Les voix saisies sont celles du dépouillement.','The votes entered are those counted.')}</label>
   <button className="button primary" disabled={busy}>{t('Enregistrer les résultats','Record results')}</button></form>;
 }
-const electionStates:Record<Election['status'],[string,string,string]>={planned:['Programmée','Scheduled','gold'],results:['À certifier','To certify','gold'],certified:['Certifiée','Certified','green'],cancelled:['Annulée','Cancelled','neutral']};
+const electionStates:Record<Election['status'],[string,string,string]>={planned:['Programmée','Scheduled','gold'],voting:['Vote en cours','Voting','green'],results:['À certifier','To certify','gold'],certified:['Certifiée','Certified','green'],cancelled:['Annulée','Cancelled','neutral']};
 
+const CODE='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>CODE[n%32]).join('');
+const kept=(id:string)=>{try{return sessionStorage.getItem('thebest237-ballot-'+id)||'';}catch{return '';}};
+function BallotForm({e,lang,busy,act}:Props&{e:Election}){
+ const {t,pick}=tools(lang),[code]=useState(newCode);
+ return <form className="compact-form ballot" onSubmit={async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);
+  // Kept before sending: the page is redrawn as soon as the vote is saved.
+  try{sessionStorage.setItem('thebest237-ballot-'+e.id,code);}catch{}
+  await act('castVote',{id:e.id,code,choices:Object.fromEntries(e.offices.map(o=>[o.role,String(f.get('vote-'+o.role)??'x')])),confirm:f.has('sure')});}}>
+  {e.offices.map(o=><fieldset className="access-duties" key={o.role}><legend>{pick(officeNames[o.role])}</legend>{[...o.candidates,{id:'',name:t('Vote blanc','Blank vote')}].map(c=><label className="check-label" key={c.id}><input type="radio" name={'vote-'+o.role} value={c.id} required/><span>{c.name}</span></label>)}</fieldset>)}
+  <label className="check-label"><input type="checkbox" name="sure" required/>{t('Je vote librement, en mon nom. Ce vote est définitif.','I vote freely, in my own name. This vote is final.')}</label>
+  <button className="button primary" disabled={busy}>{t('Voter','Vote')}</button>
+  <p className="meeting-help">{t('L’application enregistre que vous avez voté, sans relier votre nom à votre choix.','The app records that you voted, without linking your name to your choice.')}</p></form>;
+}
+function VoteDesk(props:Props&{e:Election}){
+ const {s,e,actor,lang,busy,act}=props,{t,when}=tools(lang),now=useNow([e.vote!.openedAt]),v=e.vote!,open=voteOpen(e,now),count=turnout(v),me=self(s,actor),certifier=mayCertify(s,me,e),desk=e.status==='voting'&&(may(actor,'admin')||certifier);
+ const [query,search]=useState(''),own=v.roll[actor.id],code=kept(e.id),name=(id:string)=>person(s,id)?.name||'—';
+ const rows=Object.keys(v.roll).filter(id=>name(id).toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>name(a).localeCompare(name(b)));
+ return <div className="vote-desk">
+  <p>{open?t('Vote dans l’application ouvert jusqu’au ','App voting open until ')+when(v.closesAt):t('Vote dans l’application clos.','App voting closed.')} · {count.app+count.paper} / {count.total} {t('ont voté','have voted')} ({count.app} {t('application','app')}, {count.paper} {t('assemblée','assembly')})</p>
+  {own==='app'&&<p className="notice">{t('Votre vote est enregistré.','Your vote is recorded.')} {code&&<>{t('Code de votre bulletin, à noter et à garder pour vous : ','Your ballot code, note it and keep it private: ')}<b className="ballot-code">{code}</b></>}</p>}
+  {own==='paper'&&<p className="notice">{t('Vous avez voté en assemblée.','You voted at the assembly.')}</p>}
+  {mustVote(e,actor.id,now)&&<BallotForm {...props}/>}
+  {desk&&<details><summary>{t('Émargement en assemblée','Assembly voter roll')}</summary><p className="meeting-help">{t('Cochez la personne avant de lui remettre un bulletin papier. Si elle a déjà voté dans l’application, elle ne peut pas voter une seconde fois.','Tick the person before giving them a paper ballot. If they already voted in the app, they cannot vote again.')}</p>
+   <label className="form-field">{t('Rechercher un votant','Find a voter')}<input type="search" value={query} onChange={ev=>search(ev.target.value)}/></label>
+   <div className="access-duties council-list">{rows.map(id=><label className="check-label" key={id}><input type="checkbox" name={'paper-'+id} disabled={busy||v.roll[id]==='app'} checked={v.roll[id]!==''} onChange={ev=>act('markPaper',{id:e.id,memberId:id,voted:ev.target.checked,confirm:true})}/><span>{name(id)}{v.roll[id]&&<small> · {v.roll[id]==='app'?t('a voté dans l’application','voted in the app'):t('bulletin papier remis','paper ballot given')}</small>}</span></label>)}</div></details>}
+  {open&&certifier&&<button className="button secondary" disabled={busy} onClick={()=>{if(window.confirm(t('Clore maintenant le vote dans l’application ? Il ne pourra pas être rouvert.','Close app voting now? It cannot be reopened.')))act('closeVote',{id:e.id,confirm:true});}}>{t('Clore le vote avant l’heure','Close voting early')}</button>}
+  {['results','certified'].includes(e.status)&&(v.ballots.length>0?<details><summary>{t('Bulletins de l’application','App ballots')}</summary><p className="meeting-help">{t('Retrouvez votre code et vérifiez que votre choix est bien compté.','Find your code and check that your choice was counted.')}</p><div className="access-duties council-list">{v.ballots.map(b=><small key={b.code}><b className="ballot-code">{b.code}</b> · {e.offices.map(o=>o.candidates.find(c=>c.id===b.choices[o.role])?.name||t('Blanc','Blank')).join(' · ')}</small>)}</div></details>:e.status==='certified'&&count.app>0&&<p className="muted">{t('Moins de ','Fewer than ')}{PUBLISH_FROM} {t('votes dans l’application : les bulletins ne sont pas publiés, pour garder le secret.','app votes: ballots are not published, to keep them secret.')}</p>)}
+ </div>;
+}
+function OpenVote({e,lang,busy,act}:Props&{e:Election}){
+ const {t}=tools(lang),[closes,set]=useState(e.date+'T20:00'),[sure,setSure]=useState(false);
+ return <details><summary>{t('Ouvrir aussi le vote dans l’application','Also open voting in the app')}</summary><form className="compact-form" onSubmit={async ev=>{ev.preventDefault();await act('openVote',{id:e.id,closesAt:new Date(closes).toISOString(),confirm:sure});}}>
+  <p className="meeting-help">{t('Tous les membres actifs pourront voter une seule fois, dans l’application ou sur papier. La liste des votants et les candidats sont alors figés.','Every active member can vote once, in the app or on paper. The voter roll and candidates are then fixed.')}</p>
+  <label className="form-field">{t('Clôture du vote dans l’application','App voting closes')}<input type="datetime-local" name="vote-closes" required value={closes} onChange={ev=>set(ev.target.value)}/></label>
+  <label className="check-label"><input type="checkbox" name="vote-sure" required checked={sure} onChange={ev=>setSure(ev.target.checked)}/>{t('Les candidats sont définitifs.','The candidates are final.')}</label>
+  <button className="button primary" disabled={busy||!sure}>{t('Ouvrir le vote','Open voting')}</button></form></details>;
+}
 function ElectionCard(props:Props&{e:Election;today:string}){
- const {s,e,today,actor,lang,busy,act}=props,{t,pick}=tools(lang),edit=may(actor,'admin'),state=electionStates[e.status],me=self(s,actor);
+ const {s,e,today,actor,lang,busy,act}=props,{t,pick}=tools(lang),edit=may(actor,'admin'),me=self(s,actor),now=useNow([e.at]),open=voteOpen(e,now),state=e.status==='voting'&&!open?['Dépouillement','Counting','gold']:electionStates[e.status];
+ const cancels=e.status==='planned'?edit:['voting','results'].includes(e.status)&&mayCertify(s,me,e);
  const certify=e.status==='results'&&mayCertify(s,me,e)&&!e.certifications.some(v=>v.memberId===actor.id);
  return <article className="panel padded access-block" data-election={e.status}><div className="cc-row"><h2>{day(e.date,lang)} · {e.place}</h2><span className={'status '+state[2]}>{pick([state[0],state[1]])}</span></div>
   {e.remark&&<p className="notice">{e.remark}</p>}
-  {e.offices.map(o=><div className="access-line" key={o.role}><div><b>{pick(officeNames[o.role])}</b>{o.candidates.slice().sort((a,b)=>(o.votes?.[b.id]||0)-(o.votes?.[a.id]||0)).map(c=><small key={c.id} className={c.id===o.winnerId?'elected':''}>{c.id===o.winnerId?'✓ ':''}{c.name}{o.votes?' · '+o.votes[c.id]+' '+t('voix','votes'):''}</small>)}{!o.candidates.length&&<small>{t('Candidats à venir','Candidates to come')}</small>}</div></div>)}
+  {e.offices.map(o=><div className="access-line" key={o.role}><div><b>{pick(officeNames[o.role])}</b>{o.candidates.slice().sort((a,b)=>(o.votes?.[b.id]||0)-(o.votes?.[a.id]||0)).map(c=><small key={c.id} className={c.id===o.winnerId?'elected':''}>{c.id===o.winnerId?'✓ ':''}{c.name}{o.votes?' · '+o.votes[c.id]+' '+t('voix','votes')+(o.paper?' ('+o.paper[c.id]+' '+t('papier','paper')+')':''):''}</small>)}{!o.candidates.length&&<small>{t('Candidats à venir','Candidates to come')}</small>}</div></div>)}
+  {e.vote&&e.status!=='cancelled'&&<VoteDesk {...props}/>}
   {e.voters&&<small className="muted">{e.voters} {t('votants','voters')} · {e.reference}</small>}
   {['results','certified'].includes(e.status)&&<p>{t('Certification : ','Certification: ')}{e.certifications.length} / {CERTIFICATIONS}{e.certifications.length?' ('+e.certifications.map(v=>v.name).join(', ')+')':''}</p>}
   {certify&&<><p className="meeting-help">{t('Comparez avec le procès-verbal signé avant de certifier.','Compare with the signed minutes before certifying.')}</p><button className="button primary" disabled={busy} onClick={()=>{if(window.confirm(t('Certifier ces résultats en votre nom ?','Certify these results in your own name?')))act('certifyElection',{id:e.id,recordedAt:e.recordedAt,confirm:true});}}><PenLine size={15}/>{t('Certifier les résultats','Certify the results')}</button>
    <details><summary>{t('Les résultats sont inexacts','The results are wrong')}</summary><Reasoned busy={busy} danger label={t('Ce qu’il faut corriger','What must be corrected')} hint={t('Je renvoie la saisie pour correction.','I return the entry for correction.')} button={t('Renvoyer','Return')} send={reason=>act('rejectResults',{id:e.id,recordedAt:e.recordedAt,reason,confirm:true})}/></details></>}
   {edit&&e.status==='planned'&&<details><summary>{t('Modifier la date ou les candidats','Change date or candidates')}</summary><PlanForm key={JSON.stringify(e.offices)+e.date} {...props} election={e}/></details>}
-  {edit&&['planned','results'].includes(e.status)&&(e.date<=today?<details><summary>{e.status==='results'?t('Corriger les résultats','Correct the results'):t('Saisir les résultats','Enter the results')}</summary><ResultForm key={e.recordedAt||'new'} {...props} election={e}/></details>:<p className="muted">{t('Les résultats se saisissent à partir du jour du vote.','Results can be entered from election day.')}</p>)}
-  {edit&&['planned','results'].includes(e.status)&&<details><summary>{t('Annuler cette élection','Cancel this election')}</summary><Reasoned busy={busy} danger label={t('Motif','Reason')} hint={t('Je confirme l’annulation.','I confirm the cancellation.')} button={t('Annuler l’élection','Cancel the election')} send={reason=>act('cancelElection',{id:e.id,reason,confirm:true})}/></details>}
+  {edit&&e.status==='planned'&&e.offices.every(o=>o.candidates.length)&&<OpenVote key={'open'+e.date} {...props}/>}
+  {edit&&!open&&['planned','voting','results'].includes(e.status)&&(e.date<=today?<details><summary>{e.status==='results'?t('Corriger les résultats','Correct the results'):t('Saisir les résultats','Enter the results')}</summary><ResultForm key={e.recordedAt||'new'} {...props} election={e}/></details>:<p className="muted">{t('Les résultats se saisissent à partir du jour du vote.','Results can be entered from election day.')}</p>)}
+  {cancels&&<details><summary>{t('Annuler cette élection','Cancel this election')}</summary><Reasoned busy={busy} danger label={t('Motif','Reason')} hint={t('Je confirme l’annulation.','I confirm the cancellation.')} button={t('Annuler l’élection','Cancel the election')} send={reason=>act('cancelElection',{id:e.id,reason,confirm:true})}/></details>}
  </article>;
 }
 function HandoverCard({s,h,actor,lang,busy,act}:Props&{h:Handover}){
@@ -128,9 +169,9 @@ function HandoverCard({s,h,actor,lang,busy,act}:Props&{h:Handover}){
 }
 export function ElectionsPage(props:Props&{today:string;personal?:boolean}){
  const {s,actor,lang,personal}=props,{t}=tools(lang),me=self(s,actor),list=(s.elections||[]).slice().reverse(),handovers=(s.handovers||[]).slice().reverse();
- const running=list.some(e=>['planned','results'].includes(e.status)),edit=may(actor,'admin');
- return <div className="governance"><div className="page-heading"><div><p className="eyebrow">THEBEST237</p><h1>{t('Élections et passation','Elections and handover')}</h1><p>{t('Le vote se tient en assemblée. L’application garde les candidats, les résultats certifiés et la passation signée.','The vote takes place in the assembly. The app keeps candidates, certified results and the signed handover.')}</p></div><Vote size={30}/></div>
-  <ol className="steps">{[t('Programmer et inscrire les candidats','Schedule and list candidates'),t('Saisir les voix et le procès-verbal','Enter votes and minutes'),t('Deux non-candidats certifient','Two non-candidates certify'),t('Sortant et entrant signent la passation','Outgoing and incoming sign the handover')].map(v=><li key={v}><CheckCircle2 size={16}/>{v}</li>)}</ol>
+ const running=list.some(e=>['planned','voting','results'].includes(e.status)),edit=may(actor,'admin');
+ return <div className="governance"><div className="page-heading"><div><p className="eyebrow">THEBEST237</p><h1>{t('Élections et passation','Elections and handover')}</h1><p>{t('On vote en assemblée, dans l’application, ou les deux à la fois. Chaque membre vote une seule fois.','Vote at the assembly, in the app, or both at once. Each member votes only once.')}</p></div><Vote size={30}/></div>
+  <ol className="steps">{[t('Programmer et inscrire les candidats','Schedule and list candidates'),t('Voter, puis saisir les bulletins papier','Vote, then enter the paper ballots'),t('Deux non-candidats certifient','Two non-candidates certify'),t('Sortant et entrant signent la passation','Outgoing and incoming sign the handover')].map(v=><li key={v}><CheckCircle2 size={16}/>{v}</li>)}</ol>
   {personal&&signatory(s,me)&&<section className="panel padded decision-body"><h2>{t('Mes signatures au comité directeur','My steering committee signatures')}</h2><InterimPanel {...props}/><EmergencyBlock {...props}/></section>}
   {edit&&!running&&<section className="panel padded decision-body"><details><summary>{t('Programmer une élection','Schedule an election')}</summary><PlanForm key={list.length} {...props}/></details></section>}
   {handovers.length>0&&<><h2 className="section-title"><Handshake size={19}/> {t('Passations de pouvoir','Handovers')}</h2>{handovers.map(h=><HandoverCard key={h.id} {...props} h={h}/>)}</>}

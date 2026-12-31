@@ -6,7 +6,7 @@ import { importSources } from '@/lib/sources/import';
 import { encodeState } from '@/lib/codec';
 import {runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState } from '@/lib/server';
 import {first,run} from '@/lib/store';
-import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
+import { emptyState, uid, today, applyAction, check, compactState, RuleError } from '@/lib/domain';
 import {allow} from '@/lib/permissions';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
@@ -33,6 +33,15 @@ export async function POST(req:Request){try{
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
   else s.members[0].memberCode='TB237-00001';
   const created=await run(await db(),'INSERT IGNORE INTO communities (id,owner,state,version,updated_at) VALUES (?,?,?,?,?)',['thebest237',user.userId,await encodeState(s),0,new Date().toISOString()]);check(created===1,'Communauté déjà initialisée.','Community already initialized.',409);return json(await responseState(s,0,s.members[0]));
+ }
+ // Many people vote in the same minute and none of these saves depends on what the voter last saw,
+ // so a concurrent save is replayed on the new version instead of being refused.
+ if(['castVote','markPaper'].includes(input.action))for(let attempt=0;;attempt++){
+  const c=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
+  if(c.state.processed.includes(input.requestId))return json(await responseState(c.state,c.version,c.actor));
+  const next=applyAction(c.state,c.actor.id,input.action,input.payload||{});next.processed.push(input.requestId);
+  try{await saveState(next,c.version);}catch(e){if(!(e instanceof RuleError)||e.status!==409||attempt>=40)throw e;await new Promise(r=>setTimeout(r,20+Math.random()*180));continue;}
+  return json(await responseState(next,c.version+1,next.members.find(m=>m.id===c.actor.id)!));
  }
  const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
  if(ctx.state.processed.includes(input.requestId))return json(await responseState(ctx.state,ctx.version,ctx.actor));

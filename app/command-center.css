@@ -66,3 +66,4 @@
 .governance .button{justify-self:start;max-width:100%;height:auto;white-space:normal}.office{display:grid;gap:8px;padding:8px 0;border-top:1px solid #dbe7e1}.office:first-of-type{border:0}.office .chips{display:flex;flex-wrap:wrap;gap:7px}.office select{width:100%;min-height:43px;border:1px solid #c6d6d0;border-radius:9px;padding:9px;background:white;font-size:1rem}
 .council-list{max-height:320px;overflow:auto;margin:12px 0}
 @media(max-width:720px){.governance .page-heading>svg{display:none}}
+.vote-desk{display:grid;gap:14px;border-top:1px solid #dbe7e1;padding-top:14px}.ballot-code{font-family:ui-monospace,monospace;letter-spacing:.08em}.governance input[type=radio]{width:20px;height:20px;accent-color:#13684c;flex:none}.ballot .check-label{min-height:36px}
