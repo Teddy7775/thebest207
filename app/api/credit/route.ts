@@ -4,9 +4,10 @@ import {sourceArchive} from '@/lib/sources/archive';
 import {marketReferences} from '@/lib/market-source';
 import { check } from '@/lib/domain';
 import { creditAssessment,creditScope,proposedCreditPolicy } from '@/lib/credit';
+import {financeReaders} from '@/lib/permissions';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{
- const c=await context(),id=new URL(req.url).searchParams.get('id')||c.actor.id,m=c.state.members.find(m=>m.id===id||m.memberCode===id),finance=['president','treasurer','auditor','financial_secretary','investment_director'].includes(c.actor.role);
+ const c=await context(),id=new URL(req.url).searchParams.get('id')||c.actor.id,m=c.state.members.find(m=>m.id===id||m.memberCode===id),finance=financeReaders.includes(c.actor.role);
  check(m&&(m.id===c.actor.id||finance),'Dossier non accessible.','Profile unavailable.',403);
  const assessment=creditAssessment(c.state,m.id);if(!finance)assessment.fundLimit=null;
  const v=c.state.creditVerifications?.find(v=>v.memberId===m.id&&v.cycleId===creditScope(c.state));

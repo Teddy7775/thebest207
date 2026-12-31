@@ -1,4 +1,5 @@
-import {linkedAccount,canSignIn} from './access-control.ts';
+import {allow} from './permissions.ts';
+import {linkedAccount,canSignIn,canManageIdentity} from './access-control.ts';
 import { type State,check,text,uid,type Member,businessDay,type Role } from './domain.ts';
 export type Admission={id:string;userId:string;email:string;name:string;phone:string;memberCode:string;existingCode?:string;sponsorCode:string;status:'pending'|'approved'|'rejected';at:string;decision?:string;decidedBy?:string;decidedAt?:string};
 export function signedMember(s:State,u:{userId:string}){
@@ -18,7 +19,7 @@ export function submitAdmission(original:State,user:{userId:string;email:string}
  s.admissions=s.admissions||[];s.admissions.push(r);s.audit.push({id:uid(),at:now,actor:'application',action:'admissionRequested',detail:JSON.stringify({id:r.id,memberCode:r.memberCode})});return s;
 }
 export function decideAdmission(original:State,actor:Member,p:any,now=new Date().toISOString()){
- const s=structuredClone(original);check(['president','secretary'].includes(actor.role),'Présidence ou secrétariat requis.','President or secretary required.',403);const r=s.admissions?.find(r=>r.id===p.id);check(r&&r.status==='pending','Demande déjà traitée ou absente.','Application already processed or missing.');
+ const s=structuredClone(original);allow(s,actor,'members',now);const r=s.admissions?.find(r=>r.id===p.id);check(r&&r.status==='pending','Demande déjà traitée ou absente.','Application already processed or missing.');
  const reason=text(p.reason,1000);check(reason.length>=8,'Référence de contrôle requise.','Review reference required.');check(['approved','rejected'].includes(p.decision),'Décision invalide.','Invalid decision.');
  if(p.decision==='approved'){
   check(p.identityVerified===true,'Vérifiez l’identité du demandeur.','Verify the applicant’s identity.');check(actor.userId!==r.userId,'Validation indépendante obligatoire.','Independent approval required.',403);check(r.existingCode||s.members.length<250,'Limite de membres atteinte.','Member limit reached.');
@@ -26,7 +27,7 @@ export function decideAdmission(original:State,actor:Member,p:any,now=new Date()
   check(!r.existingCode||m,'Identifiant existant introuvable.','Existing member identifier not found.');
   check(!s.members.some(x=>x.id!==m?.id&&(x.email.toLowerCase()===r.email||x.userId===r.userId)),'Cette identité est déjà rattachée.','This identity is already linked.');
   check(!m||canSignIn(m),'Dossier inactif : réactivation distincte requise.','Inactive profile: separate reactivation required.');
-  check(!m||m.role!=='president'&&(m.role==='member'||actor.role==='president'),'La présidence doit vérifier ce dossier du bureau.','The president must verify this officer profile.',403);
+  check(!m||canManageIdentity(actor,m,true),'Le secrétaire financier doit vérifier ce dossier du bureau.','The financial secretary must verify this officer profile.',403);
   check(!m||m.accessVerified===true&&!!m.email&&m.email.toLowerCase()===r.email,'Vérifiez d’abord le courriel par un canal connu dans Sécurité des membres.','First verify the email via a known channel in Member security.',403);
   check(!m||s.members.filter(x=>x.memberCode===r.existingCode).length===1,'Identifiant ambigu.','Ambiguous identifier.',409);
   check(m||!s.members.some(x=>x.memberCode===r.memberCode),'Identifiant déjà utilisé.','Identifier in use.');

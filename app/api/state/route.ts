@@ -7,9 +7,10 @@ import { encodeState } from '@/lib/codec';
 import {runtime, authenticated, readState, context, db, body, json, fail, saveState, responseState } from '@/lib/server';
 import {first,run} from '@/lib/store';
 import { emptyState, uid, today, applyAction, check, compactState } from '@/lib/domain';
+import {allow} from '@/lib/permissions';
 export const dynamic='force-dynamic';
 async function stamp(id:string,version:number){
- const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today(),(await sourceArchive()).tontineUpdate?.sha256,'ledger-v20'])));
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([id,version,today(),(await sourceArchive()).tontineUpdate?.sha256,'ledger-v21'])));
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 function allowBootstrap(id:string){
@@ -26,9 +27,8 @@ export async function POST(req:Request){try{
  const user=await authenticated(),input=await body(req);check(typeof input.action==='string','Action requise.','Action required.');
  if(input.action==='initialize'){
   allowBootstrap(user.userId);
-  const role=input.payload?.role??'president';check(['president','financial_secretary'].includes(role),'Fonction invalide.','Invalid role.');
-  check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||(role==='president'?'Présidence TheBest237':'Secrétariat financier TheBest237'),email:user.email.toLowerCase(),userId:user.userId,role,shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
-  if(role!=='president')s.presidency={by:s.members[0].id};
+  check(!await readState(),'Communauté déjà initialisée.','Community already initialized.',409);let s=emptyState();s.members.push({id:uid(),name:user.fullName||'Secrétariat financier TheBest237',email:user.email.toLowerCase(),userId:user.userId,role:'financial_secretary',shares:1,groups:[1],active:true,completedCycles:0,joined:'',docs:false,consent:false});
+  s.presidency={by:s.members[0].id};
   const archive=await sourceArchive();
   if(archive.version) s=incorporateCurrentCycle(importSources(s,archive,s.members[0].id),archive,s.members[0].id);
   else s.members[0].memberCode='TB237-00001';
@@ -37,7 +37,7 @@ export async function POST(req:Request){try{
  const ctx=await context();check(typeof input.requestId==='string'&&/^[\w-]{16,80}$/.test(input.requestId),'Identifiant d’opération invalide.','Invalid operation identifier.');
  if(ctx.state.processed.includes(input.requestId))return json(await responseState(ctx.state,ctx.version,ctx.actor));
  check(input.version===ctx.version,'Les données ont changé. Rechargez avant de réessayer.','Data changed. Refresh before retrying.',409);
- let s;if(input.action==='importSources'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){check(ctx.actor.role==='president','Présidence requise.','President required.',403);s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;
+ let s;if(input.action==='importSources'){allow(ctx.state,ctx.actor,'admin');s=incorporateCurrentCycle(importSources(ctx.state,await sourceArchive(),ctx.actor.id),await sourceArchive(),ctx.actor.id);}else if(input.action==='refreshCurrentCycle'){allow(ctx.state,ctx.actor,'admin');s=refreshCurrentCycle(ctx.state,await sourceArchive(),ctx.actor.id);}else s=applyAction(ctx.state,ctx.actor.id,input.action,input.payload||{});const linked=s.members.find(m=>m.id===ctx.actor.id)!;
  s.processed.push(input.requestId); // Kept durably; replay cannot create a duplicate financial operation.
  if(input.action==='closeCycle'){
   const cycle=s.cycles.find(c=>c.id===ctx.state.cycles.find(c=>c.status!=='closed')?.id)!;
@@ -45,5 +45,7 @@ export async function POST(req:Request){try{
   const full=s;s=compactState(s);
   await saveState(s,ctx.version,{journal:full,archive:{id:cycle.id,cycle:cycle.name,content:await encodeState(full)}});
  }else await saveState(s,ctx.version);
+ // A blocked account also loses every open session, so an unblock never revives a stolen one.
+ for(const m of s.members)if(m.accessSuspended&&m.userId&&!ctx.state.members.find(x=>x.id===m.id)?.accessSuspended)await run(await db(),'DELETE FROM login_sessions WHERE user_id=?',[m.userId]);
  return json(await responseState(s,ctx.version+1,linked));
  }catch(e){return fail(e);}}

@@ -5,7 +5,7 @@ import {syncDecision,swapImpact} from '../lib/coordination.ts';
 const now='2026-01-17T16:00:00Z';
 function initial(){
  const s=emptyState();
- s.members=['president','member','secretary'].map((role,i)=>({id:String(i),active:true,name:role,role}));
+ s.members=['financial_secretary','member','secretary'].map((role,i)=>({id:String(i),active:true,name:role,role}));
  const sessions=['2026-01-17','2026-01-31','2026-02-14'].map((date,i)=>({id:String(i),date,status:'planned',type:'ordinary',attendance:{},beneficiaries:[{memberId:String(i),weight:i===0?.5:1,ticket:String(i)}]}));
  s.cycles=[{id:'cycle',name:'Cycle',amount:100000,start:'2026-01-03',status:'active',drawn:true,participants:[{memberId:'0',shares:15}],sessions}];
  return s;
@@ -13,10 +13,10 @@ function initial(){
 test('A swap with equal final totals cannot spend the next collection in advance',()=>{
  const s=initial();
  assert.deepEqual(swapImpact(s.cycles[0],'0','1'),{date:'2026-01-17',shortfall:500000});
- assert.throws(()=>applyAction(s,'2','swap',{a:'0',b:'1',reason:'Vote en séance'},now),/insuffisants/);
+ assert.throws(()=>applyAction(s,'0','swap',{a:'0',b:'1',reason:'Vote en séance'},now),/insuffisants/);
  assert.equal(s.cycles[0].sessions[0].beneficiaries[0].weight,.5);
 });
-test('Only the chair can confirm a matching imported rank, once, without editing history',()=>{
+test('Only the cycle duty can confirm a matching imported rank, once, without editing history',()=>{
  const s=initial(),c=s.cycles[0];
  c.sessions.forEach(x=>x.status='closed');c.takeover={validated:true};
  const line={rank:3,memberId:'1',date:c.sessions[2].date,review:true};

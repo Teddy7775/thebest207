@@ -8,7 +8,7 @@ import {incorporateCurrentCycle} from '../lib/sources/current-cycle.ts';
 import {sourceRefreshPreview,refreshCurrentCycle} from '../lib/sources/refresh.ts';
 import {ageAttendance} from '../lib/age-attendance.ts';
 const a=exampleArchive();
-const owner={id:'owner',name:'Owner',role:'president',active:true,shares:1,groups:[1],joined:'2026-01-01'};
+const owner={id:'owner',name:'Owner',role:'financial_secretary',active:true,shares:1,groups:[1],joined:'2026-01-01'};
 function fixture(){let s=importSources(emptyState(),a,'owner');s.members.push(owner);return incorporateCurrentCycle(s,a,'owner');}
 test('test workbook covers source sheets and 20 ordinary/3 AGE while preserving transition source',()=>{const cy=a.cycles[1];assert.equal(cy.sheets.length,5);assert.equal(cy.sessions.filter(s=>s.type==='ordinary').length,20);assert.equal(cy.sessions.filter(s=>s.type==='age').length,3);assert.ok(a.books[1].sheets.some(s=>s.name==='24'));assert.equal(a.retrievedAt,'2026-10-10');assert.ok(a.issues.some(i=>i.kind==='cycle_transition'));});
 test('first-call absence is preserved without inferring final absence or fine',()=>{const rows=a.records.filter(r=>r.source==='2026-2027'&&r.sheet==='Appel3'&&r.category==='attendance');assert.equal(rows.filter(r=>r.values.firstAbsent==='a').length,4);assert.ok(rows.every(r=>!r.values.status));assert.ok(rows.every(r=>!r.amount));const draft=ageAttendance({first:'absent',second:'unknown',status:'pending',confirmed:false});assert.equal(draft.status,'pending');assert.throws(()=>ageAttendance({...draft.calls,status:'absent',confirmed:true}));assert.throws(()=>ageAttendance({first:'present',second:'absent',status:'absent',confirmed:true}));});

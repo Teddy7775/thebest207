@@ -20,12 +20,12 @@ test('The financial secretary designates, the proven address accepts, and the po
  assert.throws(()=>acceptPresidency(done,{userId:'login-x',email:'chair@example.test'}));
  assert.equal(done.audit.at(-1).action,'acceptPresidency');
 });
-test('Nobody else can designate, and the secretary cannot become president or take presidential decisions',()=>{
+test('Nobody else can designate, and the financial secretary cannot become president or name one by a role edit',()=>{
  const s=vacant();s.members.push(person('aud','auditor',{n:3}));
  assert.throws(()=>applyAction(s,'aud','designatePresident',form));
  for(const bad of [{email:'fs@example.test'},{email:'FS@example.test'},{email:'x'},{name:''},{confirm:false},{memberCode:'TB237-00001'},{memberCode:'TB237-99999'},{email:'ana@example.test'}])
   assert.throws(()=>applyAction(s,'fs','designatePresident',{...form,...bad}),undefined,JSON.stringify(bad));
- for(const [a,p] of [['updateMember',{id:'ana',role:'treasurer',confirm:true,reason:'Election result'}],['acceptRules',{confirm:true}],['waiveFine',{id:'f',reason:'x'}],['requestAdminAccess',{role:'president',reason:'x'}]])
+ for(const [a,p] of [['updateMember',{id:'ana',role:'president',confirm:true,reason:'Election result'}],['updateMember',{id:'fs',role:'president',confirm:true,reason:'Election result'}],['requestAdminAccess',{role:'president',reason:'x'}]])
   assert.throws(()=>applyAction(s,'fs',a,p),undefined,a);
 });
 test('Only the exact address is invited, a correction replaces it, and a president closes the door',()=>{

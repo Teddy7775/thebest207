@@ -14,6 +14,13 @@ function profile(s:State,code?:string){
  check(found.length===1&&canSignIn(m)&&!m.userId&&m.id!==s.presidency?.by,'Dossier introuvable, inactif ou déjà lié à un compte.','Profile not found, inactive or already linked to an account.');
  return m;
 }
+// For a space opened with a president and nobody able to operate it: the sole account
+// becomes financial secretary and designates the president afterwards.
+export function assumeFinance(s:State,actor:Member,p:{confirm?:boolean}){
+ check(actor.role==='president'&&!s.members.some(m=>m.role==='financial_secretary'||m.id!==actor.id&&m.userId),'Un secrétaire financier ou un autre compte existe déjà.','A financial secretary or another account already exists.',403);
+ check(p.confirm===true,'Confirmation requise.','Confirmation required.');
+ actor.role='financial_secretary';s.presidency={by:actor.id};
+}
 export function designatePresident(s:State,actor:Member,p:{email?:string;name?:string;memberCode?:string;confirm?:boolean},now:string){
  check(s.presidency&&!s.members.some(m=>m.role==='president'),'La présidence est déjà attribuée.','The presidency is already assigned.',403);
  check(s.presidency.by===actor.id,'Désignation réservée au responsable de l’initialisation.','Only the person who initialized the space can designate.',403);

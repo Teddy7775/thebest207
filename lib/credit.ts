@@ -1,3 +1,4 @@
+import {allow,can} from './permissions.ts';
 import { type State,type Member,activeCycle,nextDue,balance,businessDay,check,text,uid,applyAction } from './domain.ts';
 
 export type CreditPolicy={id:string;goldPercent:number;tontinePercent:number;validDays:number;cashReserve:number;adoptedAt:string;adoptedBy:string;reference:string};
@@ -53,13 +54,13 @@ export function requireCredit(s:State,memberId:string,amount:number,now:string,e
  const a=creditAssessment(s,memberId,now,excludeLoanId);check(!a.blockers.length&&amount<=a.capacity,'Prêt hors capacité vérifiée. Consultez l’analyse de capacité et actualisez le dossier.','Loan exceeds verified capacity. Review the capacity assessment and update the profile.');return a;
 }
 export function applyCreditAction(original:State,actorId:string,action:string,p:any,now=new Date().toISOString()):State{
- let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const finance=['president','treasurer','financial_secretary','investment_director'].includes(actor.role);
+ let s=structuredClone(original);const actor=s.members.find(m=>m.id===actorId);check(actor?.active,'Accès membre requis.','Member access required.',403);const market=can(s,actor,'market',now);
  if(action==='setCreditPolicy'){
-  check(actor.role==='president','Présidence requise.','President required.',403);check(p.confirm===true,'Validation explicite requise.','Explicit approval required.');
+  allow(s,actor,'admin',now);check(p.confirm===true,'Validation explicite requise.','Explicit approval required.');
   check([p.goldPercent,p.tontinePercent].every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&Number.isInteger(p.validDays)&&p.validDays>=1&&p.validDays<=90,'Ratios (0–100 %) ou durée de vérification (1–90 jours) invalides.','Invalid ratios (0–100%) or verification period (1–90 days).');
   s.creditPolicy={id:uid(),goldPercent:p.goldPercent,tontinePercent:p.tontinePercent,validDays:p.validDays,cashReserve:moneyValue(p.cashReserve),reference:text(p.reference,500),adoptedAt:now,adoptedBy:actor.id};
  }else if(action==='verifyCredit'){
-  check(finance&&p.memberId!==actor.id,'Vérification financière indépendante requise.','Independent financial verification required.',403);const m=s.members.find(m=>m.id===p.memberId);check(m,'Membre inconnu.','Unknown member.');check(p.complete===true,'Confirmez le rapprochement des avoirs et de toutes les cotisations.','Confirm reconciliation of holdings and all contributions.');check(p.cycleId===creditScope(s)&&!!p.cycleId,'Actualisez le cycle du dossier.','Refresh the profile cycle.',409);
+  check(market&&p.memberId!==actor.id,'Vérification financière indépendante requise.','Independent financial verification required.',403);const m=s.members.find(m=>m.id===p.memberId);check(m,'Membre inconnu.','Unknown member.');check(p.complete===true,'Confirmez le rapprochement des avoirs et de toutes les cotisations.','Confirm reconciliation of holdings and all contributions.');check(p.cycleId===creditScope(s)&&!!p.cycleId,'Actualisez le cycle du dossier.','Refresh the profile cycle.',409);
   const v:CreditVerification={id:uid(),memberId:m.id,cycleId:p.cycleId,at:now,by:actor.id,reference:text(p.reference,1000),goldOwned:moneyValue(p.goldOwned),goldBlocked:moneyValue(p.goldBlocked),externalDebt:moneyValue(p.externalDebt),legacyArrears:moneyValue(p.legacyArrears),futureTontineNet:moneyValue(p.futureTontineNet),hasBenefited:!!p.hasBenefited,expected:moneyValue(p.expected),onTime:moneyValue(p.onTime),entryIds:s.entries.filter(e=>e.memberId===m.id).map(e=>e.id)};
   check(v.goldBlocked<=v.goldOwned&&v.onTime<=v.expected,'Montants bloqués ou cotisations à l’heure incohérents.','Inconsistent blocked amounts or on-time contributions.');
   const current=creditAssessment(s,m.id,now);v.hasBenefited=v.hasBenefited||current.hasBenefited;if(v.hasBenefited)v.futureTontineNet=0;
@@ -72,7 +73,7 @@ export function applyCreditAction(original:State,actorId:string,action:string,p:
   s.loanIntentions=s.loanIntentions||[];s.loanIntentions.push(i);
  }else if(action==='reviewIntention'){
   const i=s.loanIntentions?.find(i=>i.id===p.id);check(i&&['submitted','information'].includes(i.status),'Intention introuvable ou déjà traitée.','Intention missing or already processed.');
-  check(p.decision==='withdrawn'?i.memberId===actor.id:finance&&i.memberId!==actor.id,'Décision indépendante du bureau requise.','An independent committee decision is required.',403);
+  check(p.decision==='withdrawn'?i.memberId===actor.id:market&&i.memberId!==actor.id,'Décision indépendante du bureau requise.','An independent committee decision is required.',403);
   check(['information','declined','forwarded','withdrawn'].includes(p.decision),'Décision invalide.','Invalid decision.');const note=text(p.note,500);
   if(p.decision==='forwarded'){s=applyAction(s,actor.id,'requestLoan',{memberId:i.memberId,amount:i.amount,security:note},now);}
   const q=s.loanIntentions!.find(x=>x.id===i.id)!;q.status=p.decision;q.decision=note;q.decidedAt=now;q.decidedBy=actor.id;if(p.decision==='forwarded')q.loanId=s.loans.at(-1)!.id;

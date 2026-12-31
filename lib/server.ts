@@ -5,6 +5,7 @@ import {sheetState} from './sources/sheet-state';
 import {signedMember} from './admissions';
 import {sourceArchive} from './sources/archive';
 import {reconcileTontine} from './sources/refresh';
+import {can,rights,rightsChangeAt} from './permissions';
 import {alignImportedTurns} from './tontine';
 import {restoreCallOrder} from './beneficiary-order';
 import { sourceVersion } from '@/data/source-archive';
@@ -27,4 +28,6 @@ export function fail(e:unknown){if(e instanceof RuleError)return json({error:e.m
 export function publicOrigin(req:Request){const v=process.env.APP_ORIGIN;if(v)return new URL(v).origin;check(process.env.NODE_ENV!=='production','Adresse du site non configurée (APP_ORIGIN).','Site address is not configured (APP_ORIGIN).',503);return new URL(req.url).origin;}
 export async function body(req:Request){const origin=req.headers.get('origin'),requestOrigin=publicOrigin(req);check(!!origin&&origin===requestOrigin,'Origine de requête refusée.','Request origin rejected.',403);check(req.headers.get('content-type')?.includes('application/json'),'JSON requis.','JSON required.',415);const value=await req.text();check(value.length<=100000,'Requête trop volumineuse.','Request is too large.',413);try{return JSON.parse(value);}catch{throw new RuleError('JSON invalide / Invalid JSON');}}
 export async function saveState(state:State,version:number,extra:{journal?:State;archive?:{id:string;cycle:string;content:string}}={}){const encoded=await encodeState(state);check(encoded.length<1800000,'Le volume de ce cycle nécessite un archivage accompagné.','This cycle volume requires assisted archival.',413);const saved=await commitState(await db(),{id:'thebest237',version,encoded,journal:extra.journal||state,archive:extra.archive});check(saved,'Une autre personne a enregistré une modification. Rechargez et réessayez.','Another person saved a change. Refresh and retry.',409);}
-export async function responseState(state:State,version:number,actor:Member){return {state:sheetState(state,actor,await sourceArchive()),version,actor:{id:actor.id,name:actor.name,email:actor.email,role:actor.role},sourceVersion,importAvailable:!!sourceVersion&&(state.sourceVersion!==sourceVersion||!state.cycles.length)&&actor.role==='president',emailConfigured:mailConfigured(runtime()),schedulerConfigured:!!runtime().CRON_SECRET};}
+// What this person may do right now, and when a temporary duty next starts or ends.
+export const actorView=(s:State,a:Member)=>({id:a.id,name:a.name,email:a.email,role:a.role,can:rights(s,a),changesAt:rightsChangeAt(s,a)});
+export async function responseState(state:State,version:number,actor:Member){return {state:sheetState(state,actor,await sourceArchive()),version,actor:actorView(state,actor),sourceVersion,importAvailable:!!sourceVersion&&(state.sourceVersion!==sourceVersion||!state.cycles.length)&&can(state,actor,'admin'),emailConfigured:mailConfigured(runtime()),schedulerConfigured:!!runtime().CRON_SECRET};}

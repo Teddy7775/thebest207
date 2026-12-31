@@ -43,23 +43,40 @@ Le bureau accède aux comptes par le centre de commande. Chaque membre retrouve 
 
 ## Version 15 · Accès et confidentialité
 
-**Première installation sur base vide :** ne communiquer l’adresse qu’après l’initialisation. Après connexion, le propriétaire relève son propre identifiant de compte affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer la présidence. Une base déjà initialisée ne nécessite pas ce réglage.
+**Première installation sur base vide :** ne communiquer l’adresse qu’après l’initialisation. Après connexion, le propriétaire relève son propre identifiant de compte affiché à l’initialisation et configure la variable serveur THEBEST_SETUP_USER_ID dans l’environnement protégé. Recharger, initialiser puis retirer la variable. Le premier visiteur ne peut pas s’attribuer l’administration. Une base déjà initialisée ne nécessite pas ce réglage.
 
-À l’initialisation, le propriétaire choisit définitivement sa fonction : présidence ou secrétariat financier. Dans le second cas, la présidence reste vacante et il peut la désigner plus tard (Centre de commande → Décisions du bureau → Habilitations). La personne désignée se connecte avec cette adresse et accepte ; ce droit de désignation disparaît alors. Il n’existe pas encore de transfert de présidence.
+À l’initialisation, le propriétaire devient **secrétaire financier**. Il désigne ensuite la présidente (Centre de commande → Décisions du bureau → Habilitations). La personne désignée se connecte avec l’adresse indiquée et accepte ; cette désignation ne sert qu’une fois. Un espace ouvert auparavant par une présidence seule propose à ce compte unique de prendre la fonction de secrétaire financier.
 
-1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, la présidence ou le secrétariat choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. La présidence vérifie les autres responsables.
+### Qui peut modifier quoi
+
+Les droits sont calculés par le serveur dans `lib/permissions.ts` ; les écrans reçoivent la liste et ne la déduisent pas de la fonction.
+
+| Fonction | Lecture | Modification |
+| --- | --- | --- |
+| Secrétaire financier | Tout | Tout, sauf autoriser une sortie d’argent |
+| Présidente | Tout | Rien ; autorise ou refuse les sorties d’argent |
+| Directeur des projets | Tout | Money Market (prêts, remboursements, GOLD) ; autorise ou refuse les sorties d’argent |
+| Trésorerie, secrétariat, censeur, contrôle des comptes | Selon la fonction | Rien, sauf accès temporaire |
+| Membre | Son dossier | Ses propres demandes |
+
+- **Sortie d’argent** (attribution, aide, retrait, dépense) : préparée par le secrétaire financier avec date et mode de versement, puis autorisée par la présidente **ou** le directeur, jamais par la personne qui l’a préparée ou qui la reçoit. Un prêt est accordé par le secrétaire financier ou le directeur, jamais par celui qui l’a préparé ou qui emprunte.
+- **Accès temporaire** : le secrétaire financier confie un ou plusieurs domaines jusqu’à une heure précise (31 jours au plus), avec un motif. L’accès s’arrête seul, peut être retiré ou rendu, et tombe si l’un des deux comptes est bloqué. Il n’ouvre jamais des données que la fonction ne consulte pas. Les habilitations, la politique de crédit, la clôture d’un cycle et l’annulation d’une sanction ne se délèguent pas.
+- **Blocage d’urgence** : trois signatures de trois comptes, la présidente, le directeur et un membre du comité directeur (trésorerie, secrétariat, censeur ou contrôle des comptes). Si la présidente ou le directeur est visé, le secrétaire financier signe à sa place. La demande expire après 72 heures, gèle les fonctions et n’est pas montrée à la personne visée. Le rétablissement exige aussi trois signatures.
+- **Limite** : si le secrétaire financier est bloqué, plus personne ne peut enregistrer les opérations de caisse. Aucun remplacement n’est prévu dans l’application.
+
+1. **Dossier existant** : dans Centre de commande → Décisions du bureau → Sécurité des membres, le secrétaire financier (ou la personne à qui il a confié les dossiers) choisit le membre, vérifie le courriel en personne ou sur un canal indépendant déjà connu, et consigne une référence non sensible. Seul le secrétaire financier vérifie les autres responsables.
 2. Remettre à la personne concernée son identifiant en privé. Elle ouvre /inscription et se connecte avec le code reçu à son adresse e-mail vérifiée. Un identifiant métier ne sert jamais de mot de passe.
 3. **Nouvelle adhésion** : choisir Nouvelle adhésion pour réserver un numéro. Vérifier l’identité et rechercher les éventuels doublons avant d’accepter. Une admission ne crée aucune écriture financière et ne réécrit pas la liste du cycle en cours.
 4. Revoir chaque demande dans Adhésions et inscriptions. Une décision périmée exige une nouvelle lecture. La liaison repose sur l’identité stable du compte, sans rattachement automatique par nom ou courriel.
-5. **Incident** : la présidence peut suspendre l’accès en ligne, puis le rétablir après vérification. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
-6. Les sauvegardes intégrales et les feuilles brutes sont réservées à la présidence. Les responsables financiers habilités disposent du journal CSV. Tout export téléchargé doit être protégé séparément.
+5. **Incident** : le secrétaire financier peut suspendre l’accès d’un membre ou d’un responsable du comité, puis le rétablir. Pour l’un des trois gestionnaires, utiliser le blocage d’urgence. Les engagements et écritures sont conservés. Contrôler aussi le partage du site. Le bouton de confidentialité et le masquage après 10 minutes ne remplacent pas la déconnexion.
+6. Les sauvegardes intégrales et les feuilles brutes sont réservées aux trois gestionnaires. Les responsables financiers habilités disposent du journal CSV. Tout export téléchargé doit être protégé séparément.
 
 ## Version 14
 
 Le bloc **Décisions du bureau** centralise les changements de durée, les permutations de séances, les habilitations et la politique de crédit. Le calendrier et les paramètres renvoient aux contrôles correspondants. Les droits sont vérifiés côté serveur.
 
 - Un échange conserve les demi-parts groupées. Pour les cycles tirés avec engagements connus, la simulation compare les soldes prévisionnels à chaque collecte. Un échange qui crée ou aggrave un déficit est refusé. La projection ne garantit pas les encaissements réels.
-- Sur un cycle importé verrouillé, la présidence peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
+- Sur un cycle importé verrouillé, le secrétaire financier peut confirmer un rang signalé avec une référence de procès-verbal. Ni la date, ni le bénéficiaire, ni l’historique financier ne sont réécrits.
 - Les pages ouvertes et visibles vérifient la version commune toutes les 20 secondes, au retour au premier plan et au rétablissement de la connexion. Les onglets envoient un signal sans données personnelles. Une saisie en attente peut différer la mise à jour : copier le brouillon avant de recharger. Un changement de rôle ou de compte réinitialise la vue. La démonstration reste isolée.
 
 ## Version 13
@@ -67,13 +84,13 @@ Le bloc **Décisions du bureau** centralise les changements de durée, les permu
 Le centre de commande est la page d’accueil du bureau. Il regroupe le calendrier, les tâches, le suivi des engagements et les contrôles de clôture. Les membres conservent leur portail individuel.
 
 1. Préparer le cycle suivant, vérifier les participants, les parts et les groupes. Contrôler les 20 séances et les 3 AGE puis enregistrer la préparation.
-2. Clôturer les séances et rapprocher les opérations du cycle précédent. La présidence peut alors archiver ce cycle.
-3. La présidence ouvre la dernière préparation enregistrée et approuve les règles. Toute correction du cycle provisoire impose une nouvelle validation.
+2. Clôturer les séances et rapprocher les opérations du cycle précédent. Le secrétaire financier peut alors archiver ce cycle.
+3. Le secrétaire financier ouvre la dernière préparation enregistrée et enregistre les règles votées. Toute correction du cycle provisoire impose une nouvelle validation.
 4. Effectuer le tirage à partir de l’AGE d’ouverture. Les pages lisent le même registre et la même grille de montants. Les simulations et les prévisions ne créent pas de recettes.
 
 ## Version 12
 
-- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. La présidence ou le secrétariat vérifie et valide la demande. Le code membre seul ne donne aucun accès.
+- Le portail `/inscription` permet de demander le rattachement à un dossier existant ou une nouvelle adhésion. Le secrétaire financier vérifie et valide la demande. Le code membre seul ne donne aucun accès.
 - L’espace personnel regroupe les rangs, le calendrier, les demandes de prêt, les paiements et les communications. Le formulaire de prêt distingue capital, retenue à la source et net reçu.
 - La feuille de séance ordonne les membres par premier rang et affiche les passages multiples. Les permutations se terminent à la clôture de la troisième tontine ordinaire, au plus tard à la limite des deux premiers mois. Les AGE ne comptent pas.
 - Les tests de rapprochement utilisent un classeur fictif. Les divergences de rang sont signalées sans modifier les écritures.
